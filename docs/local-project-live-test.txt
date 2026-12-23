@@ -1,0 +1,87 @@
+1. php artisan serve --host=0.0.0.0 --port=8000
+2. cloudflared tunnel --url http://localhost:8000
+
+
+
+rm -f public/hot
+
+npm install
+npm run build
+
+php artisan optimize:clear
+
+
+
+sudo apt update
+sudo apt install cloudflared -y
+
+
+
+
+
+
+
+
+for deploy: npm ci && npm run build && composer dump-autoload && php artisan optimize:clear
+
+
+
+
+
+
+php artisan permission:cache-reset
+
+php artisan down
+git pull origin main
+composer install --no-dev --optimize-autoloader
+npm ci && npm run build
+php artisan migrate --force
+php artisan optimize:clear
+php artisan optimize
+php artisan queue:restart
+php artisan up
+
+php artisan permission:cache-reset
+
+
+
+
+
+
+
+
+
+
+
+cd /var/www/laravel/sb-erp
+
+# 1. Check Git status
+git status
+
+# 2. Enable maintenance mode
+php artisan down --retry=60
+
+# 3. Pull latest production code
+git pull --ff-only origin main
+
+# 4. Install PHP dependencies
+composer install --no-dev --prefer-dist --optimize-autoloader
+
+# 5. Build frontend assets
+npm ci
+npm run build
+
+# 6. Run database migrations
+php artisan migrate --force
+
+# 7. Clear old caches
+php artisan optimize:clear
+
+# 8. Rebuild production caches
+php artisan optimize
+
+# 9. Restart queue workers
+php artisan queue:restart
+
+# 10. Disable maintenance mode
+php artisan up
