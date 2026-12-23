@@ -86,7 +86,7 @@ class TestEventController extends Controller
         $website = Website::findOrFail($data['website_id']);
         // A test can only reach a pixel assigned to the chosen website.
         $pixel = $website->pixels()->with('integration.credentials')->find($data['pixel_id'])
-            ?? throw ValidationException::withMessages(['pixel_id' => 'Choose a pixel assigned to this website.']);
+            ?? throw ValidationException::withMessages(['pixel_id' => __('Choose a pixel assigned to this website.')]);
 
         return [$website, $pixel, $data];
     }

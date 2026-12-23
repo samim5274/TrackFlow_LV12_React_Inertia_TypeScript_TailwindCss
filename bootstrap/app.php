@@ -5,6 +5,7 @@ use App\Http\Middleware\EnsureDashboardAccess;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\LimitPayloadSize;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\SetLanguage;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -23,7 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->web(append: [SecurityHeaders::class, HandleInertiaRequests::class]);
+        $middleware->web(append: [SecurityHeaders::class, SetLanguage::class, HandleInertiaRequests::class]);
         $middleware->alias([
             'dashboard' => EnsureDashboardAccess::class,
             'tracking.auth' => AuthenticateTrackingApi::class,
@@ -41,7 +42,7 @@ return Application::configure(basePath: dirname(__DIR__))
         })->stop();
         $exceptions->respond(function (Response $response, Throwable $e, Request $request) {
             if ($response->getStatusCode() === 419 && ! $request->is('api/*')) {
-                Inertia::flash('toast', ['type' => 'error', 'message' => 'The page expired. Please try again.']);
+                Inertia::flash('toast', ['type' => 'error', 'message' => __('The page expired. Please try again.')]);
 
                 return back();
             }

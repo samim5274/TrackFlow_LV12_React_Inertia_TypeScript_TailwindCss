@@ -3,6 +3,7 @@ import { cloneElement, useEffect, useId, useRef, useState, type ButtonHTMLAttrib
 import { platformName, PLATFORMS } from '@/lib';
 import type { DeliveryStatus, Page, Status } from '@/types';
 import { Icon, type IconName } from './icons';
+import { tr } from '@/i18n';
 
 export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
     return (
@@ -53,7 +54,7 @@ export function Field({ label, error, help, optional, children, className = '' }
         <div className={className}>
             <label htmlFor={id} className="label">
                 {label}
-                {optional && <span className="font-normal text-muted"> (optional)</span>}
+                {optional && <span className="font-normal text-muted">{' '}{tr('(optional)')}</span>}
             </label>
             {cloneElement(children, { id, 'aria-invalid': error ? true : undefined, 'aria-describedby': error || help ? `${id}-note` : undefined })}
             {error ? <p id={`${id}-note`} className="field-error">{error}</p> : help && <p id={`${id}-note`} className="mt-1.5 text-[0.8125rem] text-muted">{help}</p>}
@@ -109,16 +110,16 @@ export function Badge({ tone = 'neutral', icon, children, title }: { tone?: Tone
 }
 
 const STATUS: Record<Status | DeliveryStatus, { tone: Tone; icon: IconName; label: string }> = {
-    delivered: { tone: 'good', icon: 'check', label: 'Delivered' },
-    failed: { tone: 'bad', icon: 'close', label: 'Failed' },
-    partial: { tone: 'warn', icon: 'alert', label: 'Partly delivered' },
-    retrying: { tone: 'warn', icon: 'refresh', label: 'Retrying' },
-    pending: { tone: 'neutral', icon: 'clock', label: 'Pending' },
-    stored: { tone: 'neutral', icon: 'clock', label: 'Stored' },
-    queued: { tone: 'neutral', icon: 'clock', label: 'Queued' },
-    processing: { tone: 'neutral', icon: 'clock', label: 'Processing' },
-    processed: { tone: 'neutral', icon: 'minus', label: 'No destination' },
-    skipped: { tone: 'neutral', icon: 'minus', label: 'Skipped' },
+    delivered: { tone: 'good', icon: 'check', label: tr('Delivered') },
+    failed: { tone: 'bad', icon: 'close', label: tr('Failed') },
+    partial: { tone: 'warn', icon: 'alert', label: tr('Partly delivered') },
+    retrying: { tone: 'warn', icon: 'refresh', label: tr('Retrying') },
+    pending: { tone: 'neutral', icon: 'clock', label: tr('Pending') },
+    stored: { tone: 'neutral', icon: 'clock', label: tr('Stored') },
+    queued: { tone: 'neutral', icon: 'clock', label: tr('Queued') },
+    processing: { tone: 'neutral', icon: 'clock', label: tr('Processing') },
+    processed: { tone: 'neutral', icon: 'minus', label: tr('No destination') },
+    skipped: { tone: 'neutral', icon: 'minus', label: tr('Skipped') },
 };
 
 export function StatusBadge({ status }: { status: Status | DeliveryStatus }) {
@@ -150,7 +151,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
     return (
         <div role="alert" className="rounded-lg bg-bad-soft p-4 text-sm text-bad">
             <p>{message}</p>
-            {onRetry && <Button small className="mt-3 text-ink" onClick={onRetry}>Try again</Button>}
+            {onRetry && <Button small className="mt-3 text-ink" onClick={onRetry}>{tr('Try again')}</Button>}
         </div>
     );
 }
@@ -162,9 +163,9 @@ export function Pagination<T>({ page }: { page: Page<T> }) {
     const item = (url: string | null, label: string) =>
         url ? <Link href={url} preserveScroll preserveState className="btn btn-secondary btn-sm">{label}</Link> : <span className="btn btn-secondary btn-sm opacity-50" aria-disabled="true">{label}</span>;
     return (
-        <nav aria-label="Pagination" className="flex items-center justify-between gap-3 border-t px-5 py-3 text-sm text-muted">
-            <span>{page.from}–{page.to}{page.total !== undefined && ` of ${page.total.toLocaleString('en-US')}`}</span>
-            <span className="flex gap-2 text-ink">{item(page.prev_page_url, 'Previous')}{item(page.next_page_url, 'Next')}</span>
+        <nav aria-label={tr('Pagination')} className="flex items-center justify-between gap-3 border-t px-5 py-3 text-sm text-muted">
+            <span>{page.from}–{page.to}{page.total !== undefined && tr(' of {0}', page.total.toLocaleString('en-US'))}</span>
+            <span className="flex gap-2 text-ink">{item(page.prev_page_url, tr('Previous'))}{item(page.next_page_url, tr('Next'))}</span>
         </nav>
     );
 }
@@ -187,7 +188,7 @@ export function Dialog({ open, onClose, title, children, side = false, wide = fa
                 <div className={side ? 'min-h-full' : ''}>
                     <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b bg-surface px-5 py-3.5">
                         <h2 id={titleId} className="min-w-0 truncate font-semibold">{title}</h2>
-                        <Button variant="ghost" small aria-label="Close" onClick={onClose} className="-mr-2"><Icon name="close" /></Button>
+                        <Button variant="ghost" small aria-label={tr('Close')} onClick={onClose} className="-mr-2"><Icon name="close" /></Button>
                     </div>
                     <div className="p-5">{children}</div>
                 </div>
@@ -196,19 +197,19 @@ export function Dialog({ open, onClose, title, children, side = false, wide = fa
     );
 }
 
-export function Confirm({ open, onClose, onConfirm, title, children, action = 'Delete', busy, danger = true, disabled }: { open: boolean; onClose: () => void; onConfirm: () => void; title: string; children: ReactNode; action?: string; busy?: boolean; danger?: boolean; disabled?: boolean }) {
+export function Confirm({ open, onClose, onConfirm, title, children, action = tr('Delete'), busy, danger = true, disabled }: { open: boolean; onClose: () => void; onConfirm: () => void; title: string; children: ReactNode; action?: string; busy?: boolean; danger?: boolean; disabled?: boolean }) {
     return (
         <Dialog open={open} onClose={onClose} title={title}>
             <div className="text-sm">{children}</div>
             <div className="mt-6 flex justify-end gap-2">
-                <Button onClick={onClose}>Cancel</Button>
+                <Button onClick={onClose}>{tr('Cancel')}</Button>
                 <Button manage variant={danger ? 'danger' : 'primary'} busy={busy} disabled={disabled} onClick={onConfirm}>{action}</Button>
             </div>
         </Dialog>
     );
 }
 
-export function CopyButton({ value, label = 'Copy' }: { value: string; label?: string }) {
+export function CopyButton({ value, label = tr('Copy') }: { value: string; label?: string }) {
     const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
     const copy = async () => {
         let ok = true;
@@ -228,7 +229,7 @@ export function CopyButton({ value, label = 'Copy' }: { value: string; label?: s
     };
     return (
         <Button small icon={state === 'copied' ? 'check' : 'copy'} onClick={copy}>
-            <span aria-live="polite">{state === 'copied' ? 'Copied' : state === 'failed' ? 'Select and copy' : label}</span>
+            <span aria-live="polite">{state === 'copied' ? tr('Copied') : state === 'failed' ? tr('Select and copy') : label}</span>
         </Button>
     );
 }

@@ -40,7 +40,7 @@ class UserController extends Controller
         $password = Str::password(16, symbols: false);
         $user->forceFill([...$data, 'password' => $password, 'must_change_password' => true])->save();
         $this->audit->log('user.created', $user, ['role' => $user->role]);
-        $this->reveal('Temporary password for '.$user->name, $password);
+        $this->reveal(__('Temporary password for :name', ['name' => $user->name]), $password);
 
         return back();
     }
@@ -69,7 +69,7 @@ class UserController extends Controller
         $user->forceFill(['password' => $password, 'must_change_password' => true])->save();
         $twoFactor->disable($user);
         $this->audit->log('user.login_reset', $user);
-        $this->reveal('Temporary password for '.$user->name, $password);
+        $this->reveal(__('Temporary password for :name', ['name' => $user->name]), $password);
 
         return back();
     }

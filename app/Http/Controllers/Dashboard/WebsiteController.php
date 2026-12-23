@@ -110,7 +110,7 @@ class WebsiteController extends Controller
 
     public function destroy(Request $request, Website $website): RedirectResponse
     {
-        $request->validate(['confirm' => ['required', 'in:'.str_replace(',', '\,', $website->domain)]], ['confirm.in' => 'The domain does not match.']);
+        $request->validate(['confirm' => ['required', 'in:'.str_replace(',', '\,', $website->domain)]], ['confirm.in' => __('The domain does not match.')]);
         $this->audit->log('website.deleted', $website);
         $website->delete();
         $this->toast('Website and all of its data deleted.');
@@ -153,7 +153,7 @@ class WebsiteController extends Controller
             : [...$config['disabled_events'], $name];
         $website->update(['tracking_config' => $config]);
         $this->audit->log($disabled ? 'event.enabled' : 'event.disabled', $website, ['event' => $name], $website->id);
-        $this->toast($disabled ? "{$name} is collected again." : "{$name} is no longer collected.");
+        $this->toast($disabled ? __(':event is collected again.', ['event' => $name]) : __(':event is no longer collected.', ['event' => $name]));
 
         return back();
     }

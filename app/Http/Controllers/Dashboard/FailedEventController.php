@@ -48,7 +48,7 @@ class FailedEventController extends Controller
         $ids = $this->ids($request);
         $count = $actions->retryDeliveries(FailedEventRecord::query()->whereIn('id', $ids)->whereNull('resolved_at')->pluck('event_delivery_id')->all());
         $audit->log('failures.retried', changes: ['count' => $count]);
-        $this->toast($count ? "Retrying {$count} delivery(ies)." : 'Nothing to retry.', $count ? 'success' : 'warning');
+        $this->toast($count ? __('Retrying :count deliveries.', ['count' => $count]) : 'Nothing to retry.', $count ? 'success' : 'warning');
 
         return back();
     }
@@ -58,7 +58,7 @@ class FailedEventController extends Controller
         $count = FailedEventRecord::query()->whereIn('id', $this->ids($request))->whereNull('resolved_at')
             ->update(['resolved_at' => now(), 'resolution' => 'dismissed']);
         $audit->log('failures.dismissed', changes: ['count' => $count]);
-        $this->toast("{$count} failure(s) dismissed.");
+        $this->toast(__(':count failures dismissed.', ['count' => $count]));
 
         return back();
     }

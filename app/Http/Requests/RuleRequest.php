@@ -27,7 +27,7 @@ class RuleRequest extends FormRequest
             'destinations' => ['array', 'max:50'],
             'destinations.*' => ['integer', 'distinct', function ($attribute, $value, $fail) {
                 if (! Website::find((int) $this->input('website_id'))?->pixels()->whereKey($value)->exists()) {
-                    $fail('Choose pixels that are assigned to this website.');
+                    $fail(__('Choose pixels that are assigned to this website.'));
                 }
             }],
             'stop_others' => ['boolean'],
@@ -48,6 +48,6 @@ class RuleRequest extends FormRequest
     /** @return array<string, string> */
     public function messages(): array
     {
-        return ['selector.required_if' => 'This trigger needs a CSS selector.', 'value.required_if' => 'Purchase events need a value.'];
+        return ['selector.required_if' => __('This trigger needs a CSS selector.'), 'value.required_if' => __('Purchase events need a value.')];
     }
 }

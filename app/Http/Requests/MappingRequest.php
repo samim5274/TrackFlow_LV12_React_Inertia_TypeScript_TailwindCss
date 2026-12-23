@@ -22,7 +22,7 @@ class MappingRequest extends FormRequest
                     ->join('integrations as i', 'i.id', '=', 'p.integration_id')
                     ->where(['pw.website_id' => $this->input('website_id'), 'p.id' => $value, 'i.platform' => $this->input('platform')])->exists();
                 if (! $valid) {
-                    $fail('Choose a pixel of this platform that is assigned to the website.');
+                    $fail(__('Choose a pixel of this platform that is assigned to the website.'));
                 }
             }],
             'source_event' => ['required', 'string', 'regex:'.IngestionService::NAME_PATTERN],
@@ -39,7 +39,7 @@ class MappingRequest extends FormRequest
             'parameters.*.source_value' => ['required', 'string', 'max:500', function ($attribute, $value, $fail) {
                 $type = data_get($this->all(), str_replace('source_value', 'source_type', $attribute));
                 if ($type === 'field' && ! preg_match(MappingResolver::FIELD_PATTERN, $value)) {
-                    $fail('Use a field such as custom_data.order_id.');
+                    $fail(__('Use a field such as custom_data.order_id.'));
                 }
             }],
         ];
@@ -49,8 +49,8 @@ class MappingRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'conditions.*.field.regex' => 'Use a field such as custom_data.value or event_source_url.',
-            'parameters.*.target_key.regex' => 'Use letters, digits and underscores.',
+            'conditions.*.field.regex' => __('Use a field such as custom_data.value or event_source_url.'),
+            'parameters.*.target_key.regex' => __('Use letters, digits and underscores.'),
         ];
     }
 }

@@ -99,7 +99,7 @@ class EventController extends Controller
     public function retry(TrackingEvent $event, EventActions $actions): RedirectResponse
     {
         $count = $actions->retry($event);
-        $this->toast($count ? "Retrying {$count} delivery(ies)." : 'Nothing to retry.', $count ? 'success' : 'warning');
+        $this->toast($count ? __('Retrying :count deliveries.', ['count' => $count]) : 'Nothing to retry.', $count ? 'success' : 'warning');
 
         return back();
     }
@@ -128,7 +128,7 @@ class EventController extends Controller
     {
         $r = $retention->prune();
         $audit->log('retention.applied', changes: $r);
-        $this->toast("Retention applied: {$r['events']} events and {$r['logs']} log lines deleted, identities erased on {$r['identities']} events.");
+        $this->toast(__('Retention applied: :events events and :logs log lines deleted, identities erased on :identities events.', $r));
 
         return back();
     }

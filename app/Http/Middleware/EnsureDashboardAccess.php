@@ -21,12 +21,12 @@ class EnsureDashboardAccess
 
         if (! $this->access->networkAllows($request, $settings)) {
             return $request->expectsJson()
-                ? response()->json(['message' => 'Access from this network is not allowed.'], 403)
+                ? response()->json(['message' => __('Access from this network is not allowed.')], 403)
                 : response()->view('access-denied', status: 403);
         }
         if (! $this->access->keySatisfied($request, $settings)) {
             if ($request->expectsJson()) {
-                return response()->json(['message' => 'The dashboard access key is required.'], 401);
+                return response()->json(['message' => __('The dashboard access key is required.')], 401);
             }
             if ($request->header('X-Inertia')) {
                 return response('', 409, ['X-Inertia-Location' => route('access.show')]);
@@ -46,7 +46,7 @@ class EnsureDashboardAccess
                 $this->login->end($request);
             }
             if ($request->expectsJson()) {
-                return response()->json(['message' => 'Sign in to continue.'], 401);
+                return response()->json(['message' => __('Sign in to continue.')], 401);
             }
             if ($request->header('X-Inertia')) {
                 return response('', 409, ['X-Inertia-Location' => route('login')]);
@@ -58,14 +58,14 @@ class EnsureDashboardAccess
         $own = $request->routeIs('account.*', 'logout', 'locale', 'access.destroy');
         if ($user->must_change_password && ! $own) {
             return $request->expectsJson()
-                ? response()->json(['message' => 'Choose a new password first.'], 403)
+                ? response()->json(['message' => __('Choose a new password first.')], 403)
                 : redirect()->route('account.show');
         }
 
         // Refused by default, so a new route is never open to viewers by accident.
         $reads = $request->isMethodSafe() || $request->routeIs('mappings.preview', 'test-events.preview');
         if (! $user->canManage() && ! $reads && ! $own) {
-            abort(403, 'Your role can look but not change anything.');
+            abort(403, __('Your role can look but not change anything.'));
         }
 
         return $next($request);

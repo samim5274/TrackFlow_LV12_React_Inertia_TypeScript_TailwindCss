@@ -73,6 +73,6 @@ class IntegrationRequest extends FormRequest
     /** @return array<string, string> */
     public function messages(): array
     {
-        return ['api_version.regex' => 'Use a version such as v27.0.'];
+        return ['api_version.regex' => __('Use a version such as v27.0.')];
     }
 }

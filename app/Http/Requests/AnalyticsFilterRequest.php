@@ -15,7 +15,7 @@ class AnalyticsFilterRequest extends FormRequest
             'from' => ['nullable', 'required_with:to', 'date_format:Y-m-d', 'after:2020-01-01'],
             'to' => ['nullable', 'required_with:from', 'date_format:Y-m-d', 'after_or_equal:from', function ($attribute, $value, $fail) {
                 if (strtotime((string) $value) - strtotime((string) $this->input('from')) > 366 * 86400) {
-                    $fail('The range may cover at most 366 days.');
+                    $fail(__('The range may cover at most 366 days.'));
                 }
             }],
             'website_id' => ['nullable', 'integer', 'exists:websites,id'],

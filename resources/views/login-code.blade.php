@@ -23,6 +23,7 @@
             <button class="btn btn-primary w-full">{{ __('Continue') }}</button>
         </form>
         <p class="mt-5 text-sm"><a class="text-brand hover:underline" href="{{ route('login') }}">{{ __('Start again') }}</a></p>
+        @include('language-switch')
     </main>
 </body>
 </html>

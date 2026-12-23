@@ -69,9 +69,9 @@ class PixelRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'external_id.regex' => 'This ID does not have the expected format.',
-            'external_id.unique' => 'This account already has that ID.',
-            'test_event_code.required_if' => 'Test mode needs a test event code.',
+            'external_id.regex' => __('This ID does not have the expected format.'),
+            'external_id.unique' => __('This account already has that ID.'),
+            'test_event_code.required_if' => __('Test mode needs a test event code.'),
         ];
     }
 }

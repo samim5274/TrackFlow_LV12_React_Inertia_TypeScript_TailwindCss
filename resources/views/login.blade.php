@@ -26,6 +26,7 @@
             <button class="btn btn-primary w-full">{{ __('Sign in') }}</button>
         </form>
         <p class="mt-5 text-sm text-muted">{{ __('Forgot your password? Ask an owner to reset it.') }}</p>
+        @include('language-switch')
     </main>
 </body>
 </html>

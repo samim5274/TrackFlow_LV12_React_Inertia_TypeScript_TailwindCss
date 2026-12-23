@@ -101,7 +101,7 @@ class SettingsController extends Controller
         $url = $request->boolean('remove_webhook') ? null : ($data['webhook_url'] ?? Alerts::settings()['webhook_url']);
         $emails = array_values($data['emails'] ?? []);
         if ($data['enabled'] && ! $emails && ! $url) {
-            throw ValidationException::withMessages(['emails' => 'Add an email address or a webhook.']);
+            throw ValidationException::withMessages(['emails' => __('Add an email address or a webhook.')]);
         }
         unset($data['remove_webhook']);
         AppSetting::write('alerts', [...$data, 'emails' => $emails, 'webhook_url' => $url]);
@@ -134,7 +134,7 @@ class SettingsController extends Controller
                 [$ip, $bits] = array_pad(explode('/', $value, 2), 2, null);
                 $max = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ? 128 : 32;
                 if (! filter_var($ip, FILTER_VALIDATE_IP) || ($bits !== null && (! ctype_digit($bits) || (int) $bits > $max))) {
-                    $fail("{$value} is not a valid IP address or CIDR range.");
+                    $fail(__(':value is not a valid IP address or CIDR range.', ['value' => $value]));
                 }
             }],
             'access_key_enabled' => ['required', 'boolean'],
@@ -144,10 +144,10 @@ class SettingsController extends Controller
 
         $settings = DashboardAccessSetting::current()->fill($data);
         if ($settings->access_key_enabled && ! $settings->access_key_hash) {
-            throw ValidationException::withMessages(['access_key_enabled' => 'Create an access key first.']);
+            throw ValidationException::withMessages(['access_key_enabled' => __('Create an access key first.')]);
         }
         if (! $this->access->networkAllows($request, $settings)) {
-            throw ValidationException::withMessages(['mode' => "This would lock you out: your address {$request->ip()} would not be allowed."]);
+            throw ValidationException::withMessages(['mode' => __('This would lock you out: your address :ip would not be allowed.', ['ip' => $request->ip()])]);
         }
 
         $changed = array_keys($settings->getDirty());

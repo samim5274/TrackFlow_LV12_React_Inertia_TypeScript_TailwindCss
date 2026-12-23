@@ -20,10 +20,12 @@ use App\Http\Controllers\Dashboard\TestEventController;
 use App\Http\Controllers\Dashboard\UserController;
 use App\Http\Controllers\Dashboard\WebsiteController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\LoginController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('access', [AccessController::class, 'show'])->name('access.show');
+Route::post('language', LanguageController::class)->middleware('throttle:60,1')->name('locale');
 Route::post('access', [AccessController::class, 'store'])->middleware('throttle:access-key')->name('access.store');
 
 // The network and access key are checked first, then the login once an account exists.

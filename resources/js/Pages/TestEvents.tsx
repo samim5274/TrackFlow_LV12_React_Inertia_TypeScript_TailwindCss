@@ -5,6 +5,7 @@ import { EventBody, EventDrawer, EventTable } from '@/components/events';
 import { Button, Card, EmptyState, ErrorState, Field, JsonView, Notice, PageHeader, Skeleton } from '@/components/ui';
 import { errorMessage, platformName } from '@/lib';
 import type { EventDetail, EventRow, Json } from '@/types';
+import { tr, tx } from '@/i18n';
 
 type Site = { id: number; name: string; url: string; currency: string; pixels: { id: number; name: string; external_id: string; platform: string; ready: boolean }[] };
 type Preview = { ready: boolean; reason: string | null; payload: Json | null };
@@ -32,36 +33,36 @@ export default function TestEvents({ websites, eventNames, recent }: { websites:
     };
     return (
         <>
-            <Head title="Test events" />
-            <PageHeader title="Test events" description="Send one labelled event to one pixel and read the platform's answer. Test events are left out of analytics." />
+            <Head title={tr('Test events')} />
+            <PageHeader title={tr('Test events')} description={tr("Send one labelled event to one pixel and read the platform's answer. Test events are left out of analytics.")} />
             <div className="grid gap-5 lg:grid-cols-2">
-                <Card title="Event">
-                    {!first?.pixels.length ? <EmptyState icon="flask" title="Nothing to test yet" action={<Link href="/pixels" className="btn btn-primary">Assign a pixel</Link>}>Assign a pixel to a website first.</EmptyState> : (
+                <Card title={tr('Event')}>
+                    {!first?.pixels.length ? <EmptyState icon="flask" title={tr('Nothing to test yet')} action={<Link href="/pixels" className="btn btn-primary">{tr('Assign a pixel')}</Link>}>{tr('Assign a pixel to a website first.')}</EmptyState> : (
                         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void run('send'); }}>
                             <div className="grid gap-4 sm:grid-cols-2">
-                                <Field label="Website"><select className="input" value={form.website_id} onChange={(e) => { const id = Number(e.target.value); set({ website_id: id, pixel_id: websites.find((w) => w.id === id)?.pixels[0]?.id ?? 0 }); }}>{websites.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></Field>
-                                <Field label="Pixel"><select className="input" value={form.pixel_id} onChange={(e) => set({ pixel_id: Number(e.target.value) })}>{site?.pixels.length ? site.pixels.map((p) => <option key={p.id} value={p.id}>{platformName(p.platform)}: {p.name}</option>) : <option value={0}>No pixel assigned</option>}</select></Field>
-                                <Field label="Event"><select className="input" value={form.event_name} onChange={(e) => set({ event_name: e.target.value })}>{eventNames.map((n) => <option key={n}>{n}</option>)}</select></Field>
-                                <Field label={`Value (${site?.currency ?? ''})`} optional={form.event_name !== 'Purchase'}><input className="input" type="number" min={0} step="0.01" required={form.event_name === 'Purchase'} value={form.value} onChange={(e) => set({ value: e.target.value })} /></Field>
-                                <Field label="Email" optional help="Hashed before it is sent."><input className="input" type="email" value={form.email} onChange={(e) => set({ email: e.target.value })} /></Field>
-                                {pixel?.platform === 'google_ads' && <Field label="Google click ID" optional><input className="input" value={form.gclid} onChange={(e) => set({ gclid: e.target.value })} /></Field>}
+                                <Field label={tr('Website')}><select className="input" value={form.website_id} onChange={(e) => { const id = Number(e.target.value); set({ website_id: id, pixel_id: websites.find((w) => w.id === id)?.pixels[0]?.id ?? 0 }); }}>{websites.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></Field>
+                                <Field label={tr('Pixel')}><select className="input" value={form.pixel_id} onChange={(e) => set({ pixel_id: Number(e.target.value) })}>{site?.pixels.length ? site.pixels.map((p) => <option key={p.id} value={p.id}>{platformName(p.platform)}: {p.name}</option>) : <option value={0}>{tr('No pixel assigned')}</option>}</select></Field>
+                                <Field label={tr('Event')}><select className="input" value={form.event_name} onChange={(e) => set({ event_name: e.target.value })}>{eventNames.map((n) => <option key={n}>{n}</option>)}</select></Field>
+                                <Field label={tr('Value ({0})', site?.currency ?? '')} optional={form.event_name !== 'Purchase'}><input className="input" type="number" min={0} step="0.01" required={form.event_name === 'Purchase'} value={form.value} onChange={(e) => set({ value: e.target.value })} /></Field>
+                                <Field label={tr('Email')} optional help={tr('Hashed before it is sent.')}><input className="input" type="email" value={form.email} onChange={(e) => set({ email: e.target.value })} /></Field>
+                                {pixel?.platform === 'google_ads' && <Field label={tr('Google click ID')} optional><input className="input" value={form.gclid} onChange={(e) => set({ gclid: e.target.value })} /></Field>}
                             </div>
-                            {pixel && !pixel.ready && <Notice tone="warn">This pixel has no test event code. <Link href="/pixels" className="font-medium underline">Add one</Link>, so the test cannot count as a real conversion.</Notice>}
-                            <div className="flex gap-2"><Button type="submit" variant="primary" busy={state.busy === 'send'} disabled={!pixel?.ready}>Send test event</Button><Button busy={state.busy === 'preview'} disabled={!pixel} onClick={() => run('preview')}>Preview payload</Button></div>
+                            {pixel && !pixel.ready && <Notice tone="warn">{tx('This pixel has no test event code. {0}, so the test cannot count as a real conversion.', <Link href="/pixels" className="font-medium underline">{tr('Add one')}</Link>)}</Notice>}
+                            <div className="flex gap-2"><Button type="submit" variant="primary" busy={state.busy === 'send'} disabled={!pixel?.ready}>{tr('Send test event')}</Button><Button busy={state.busy === 'preview'} disabled={!pixel} onClick={() => run('preview')}>{tr('Preview payload')}</Button></div>
                         </form>
                     )}
                 </Card>
-                <Card title={state.preview ? 'Payload preview' : 'Result'}>
+                <Card title={state.preview ? tr('Payload preview') : tr('Result')}>
                     <div aria-live="polite">
                         {state.busy ? <div className="space-y-3"><Skeleton className="h-6 w-32" /><Skeleton className="h-32 w-full" /></div>
                             : state.error ? <ErrorState message={state.error} />
-                            : state.preview ? <div className="space-y-3">{state.preview.reason && <Notice tone="warn">{state.preview.reason}</Notice>}{state.preview.payload && <JsonView value={state.preview.payload} />}<p className="text-sm text-muted">Nothing was sent. Personal fields are shortened here.</p></div>
+                            : state.preview ? <div className="space-y-3">{state.preview.reason && <Notice tone="warn">{state.preview.reason}</Notice>}{state.preview.payload && <JsonView value={state.preview.payload} />}<p className="text-sm text-muted">{tr('Nothing was sent. Personal fields are shortened here.')}</p></div>
                             : state.result ? <EventBody event={state.result} />
-                            : <EmptyState icon="flask" title="No test sent">The platform&rsquo;s answer appears here.</EmptyState>}
+                            : <EmptyState icon="flask" title={tr('No test sent')}>{tr('The platform’s answer appears here.')}</EmptyState>}
                     </div>
                 </Card>
             </div>
-            <Card title="Recent test events" className="mt-5" flush>{recent.length ? <EventTable events={recent} onOpen={setOpen} /> : <EmptyState title="No test events yet" />}</Card>
+            <Card title={tr('Recent test events')} className="mt-5" flush>{recent.length ? <EventTable events={recent} onOpen={setOpen} /> : <EmptyState title={tr('No test events yet')} />}</Card>
             <EventDrawer id={open} onClose={() => setOpen(null)} />
         </>
     );

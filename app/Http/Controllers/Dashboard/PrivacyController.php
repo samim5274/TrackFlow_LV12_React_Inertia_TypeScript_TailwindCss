@@ -36,7 +36,7 @@ class PrivacyController extends Controller
         ['email' => $email, 'phone' => $phone] = $this->person($request);
         $count = $this->people->delete($email, $phone);
         $this->audit->log('person.deleted', changes: ['events' => $count]);
-        $this->toast("Deleted {$count} events of this person.");
+        $this->toast(__('Deleted :count events of this person.', ['count' => $count]));
 
         return back();
     }

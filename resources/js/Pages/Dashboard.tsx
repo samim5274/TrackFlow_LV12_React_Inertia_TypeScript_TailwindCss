@@ -7,28 +7,29 @@ import { ByLabel, ByPlatform, EventsOverTime, Kpis, Outcome } from '@/components
 import { Card, EmptyState, PageHeader } from '@/components/ui';
 import { iso } from '@/today';
 import type { EventRow, Report, ReportFilters } from '@/types';
+import { tr } from '@/i18n';
 
 type Props = { filters: ReportFilters; report: Report; recentEvents: EventRow[]; setup: { websites: number; integrations: number; events: boolean }; eventNames: string[] };
 
 export default function Dashboard({ filters, report, recentEvents, setup, eventNames }: Props) {
     const [open, setOpen] = useState<string | null>(null);
     const steps = [
-        { done: setup.websites > 0, label: 'Add a website', href: '/websites' },
-        { done: setup.integrations > 0, label: 'Connect a platform', href: '/integrations' },
-        { done: setup.events, label: 'Install the snippet and receive an event', href: '/websites' },
+        { done: setup.websites > 0, label: tr('Add a website'), href: '/websites' },
+        { done: setup.integrations > 0, label: tr('Connect a platform'), href: '/integrations' },
+        { done: setup.events, label: tr('Install the snippet and receive an event'), href: '/websites' },
     ];
     return (
         <>
-            <Head title="Overview" />
-            <PageHeader title="Overview" />
+            <Head title={tr('Overview')} />
+            <PageHeader title={tr('Overview')} />
             {steps.some((s) => !s.done) && (
                 <section className="card mb-6 p-5">
-                    <h2 className="text-sm font-semibold">Finish setting up</h2>
+                    <h2 className="text-sm font-semibold">{tr('Finish setting up')}</h2>
                     <ol className="mt-3 flex flex-wrap gap-x-8 gap-y-2 text-sm">
                         {steps.map((s) => (
                             <li key={s.label} className="flex items-center gap-2">
                                 <span className={`grid size-5 place-items-center rounded-full ${s.done ? 'bg-good-soft text-good' : 'border border-line-strong'}`}>{s.done && <Icon name="check" className="size-3" />}</span>
-                                {s.done ? <span className="text-muted">{s.label}<span className="sr-only"> (done)</span></span> : <Link href={s.href} className="font-medium text-brand hover:underline">{s.label}</Link>}
+                                {s.done ? <span className="text-muted">{s.label}<span className="sr-only">{' '}{tr('(done)')}</span></span> : <Link href={s.href} className="font-medium text-brand hover:underline">{s.label}</Link>}
                             </li>
                         ))}
                     </ol>
@@ -44,11 +45,11 @@ export default function Dashboard({ filters, report, recentEvents, setup, eventN
                         </div>
                         <div className="grid gap-5 lg:grid-cols-3">
                             <ByPlatform report={report} />
-                            <ByLabel title="Events by website" head="Website" rows={report.by_website} />
-                            <ByLabel title="Event types" head="Event" rows={report.by_event} />
+                            <ByLabel title={tr('Events by website')} head={tr('Website')} rows={report.by_website} />
+                            <ByLabel title={tr('Event types')} head={tr('Event')} rows={report.by_event} />
                         </div>
-                        <Card title="Recent events" flush actions={<Link href="/logs" className="text-sm font-medium text-brand hover:underline">All events</Link>}>
-                            {recentEvents.length ? <EventTable events={recentEvents} onOpen={setOpen} /> : <EmptyState icon="bolt" title="No events yet">Events appear here within seconds of being received.</EmptyState>}
+                        <Card title={tr('Recent events')} flush actions={<Link href="/logs" className="text-sm font-medium text-brand hover:underline">{tr('All events')}</Link>}>
+                            {recentEvents.length ? <EventTable events={recentEvents} onOpen={setOpen} /> : <EmptyState icon="bolt" title={tr('No events yet')}>{tr('Events appear here within seconds of being received.')}</EmptyState>}
                         </Card>
                     </div>
                 )}

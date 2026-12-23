@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { compact, day, number } from '@/lib';
 import { Button, Card, EmptyState } from './ui';
+import { tr } from '@/i18n';
 
 type Series = { key: string; label: string; color: string };
 type Row = { label: string; value: number; detail?: string; color?: string; node?: ReactNode };
@@ -9,8 +10,8 @@ type Row = { label: string; value: number; detail?: string; color?: string; node
 export function ChartCard({ title, description, empty, table, children }: { title: string; description?: string; empty: boolean; table: { head: string[]; rows: (string | number)[][] }; children: ReactNode }) {
     const [asTable, setAsTable] = useState(false);
     return (
-        <Card title={title} description={description} actions={!empty && <Button variant="ghost" small className="-mt-1 -mr-2.5" aria-pressed={asTable} onClick={() => setAsTable(!asTable)}>{asTable ? 'Show chart' : 'Show table'}</Button>}>
-            {empty ? <EmptyState icon="chart" title="No events in this range">Try a longer range or remove a filter.</EmptyState> : asTable ? (
+        <Card title={title} description={description} actions={!empty && <Button variant="ghost" small className="-mt-1 -mr-2.5" aria-pressed={asTable} onClick={() => setAsTable(!asTable)}>{asTable ? tr('Show chart') : tr('Show table')}</Button>}>
+            {empty ? <EmptyState icon="chart" title={tr('No events in this range')}>{tr('Try a longer range or remove a filter.')}</EmptyState> : asTable ? (
                 <div className="-mx-5 max-h-72 overflow-auto">
                     <table className="table">
                         <thead><tr>{table.head.map((h, i) => <th key={h} className={i ? 'num' : ''}>{h}</th>)}</tr></thead>
@@ -36,7 +37,11 @@ export function LineChart({ data, series, label }: { data: ({ date: string } & R
     const [active, setActive] = useState<number | null>(null);
     useLayoutEffect(() => {
         const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
-        if (box.current) observer.observe(box.current);
+        if (box.current) {
+            // Before the first paint, so a narrow card never shows the default width.
+            setWidth(box.current.clientWidth);
+            observer.observe(box.current);
+        }
         return () => observer.disconnect();
     }, []);
 
@@ -70,7 +75,7 @@ export function LineChart({ data, series, label }: { data: ({ date: string } & R
                 </ul>
             )}
             <div ref={box} className="relative" style={{ height }}>
-                <svg width={width} height={height} role="img" aria-label={`${label}. Use the arrow keys to read values.`} tabIndex={0} className="block touch-pan-y"
+                <svg width={width} height={height} role="img" aria-label={tr('{0}. Use the arrow keys to read values.', label)} tabIndex={0} className="block touch-pan-y"
                     onPointerMove={move} onPointerLeave={() => setActive(null)} onKeyDown={key} onFocus={() => setActive(data.length - 1)} onBlur={() => setActive(null)}>
                     {scale.map((t) => (
                         <g key={t}>

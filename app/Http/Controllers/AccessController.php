@@ -33,7 +33,7 @@ class AccessController extends Controller
 
         if (! $settings->access_key_hash || ! Hash::check($data['access_key'], $settings->access_key_hash)) {
             $audit->log('access.key_rejected');
-            throw ValidationException::withMessages(['access_key' => 'That key is not correct.']);
+            throw ValidationException::withMessages(['access_key' => __('That key is not correct.')]);
         }
 
         $request->session()->regenerate();

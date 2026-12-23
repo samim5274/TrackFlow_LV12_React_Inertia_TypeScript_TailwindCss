@@ -20,11 +20,11 @@ class DomainController extends Controller
     {
         $data = $request->validate(['host' => ['required', 'string', 'max:253'], 'include_subdomains' => ['boolean']]);
         $host = WebsiteService::host($data['host'])
-            ?? throw ValidationException::withMessages(['host' => 'Enter a valid domain, for example shop.example.com.']);
+            ?? throw ValidationException::withMessages(['host' => __('Enter a valid domain, for example shop.example.com.')]);
 
         $domain = $websites->addDomain($website, $host, $data['include_subdomains'] ?? false);
         $this->audit->log('domain.added', $domain, websiteId: $website->id);
-        $this->toast("{$host} added.");
+        $this->toast(__(':host added.', ['host' => $host]));
 
         return back();
     }
@@ -33,7 +33,7 @@ class DomainController extends Controller
     {
         $verified = $verifier->verify($domain);
         $this->audit->log($verified ? 'domain.verified' : 'domain.verification_failed', $domain, websiteId: $website->id);
-        $this->toast($verified ? "{$domain->host} verified." : (string) $domain->last_error, $verified ? 'success' : 'error');
+        $this->toast($verified ? __(':host verified.', ['host' => $domain->host]) : (string) $domain->last_error, $verified ? 'success' : 'error');
 
         return back();
     }

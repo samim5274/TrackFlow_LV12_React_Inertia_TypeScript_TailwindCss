@@ -28,10 +28,10 @@ class WebsiteRequest extends FormRequest
             'url' => ['required', 'string', 'url:http,https', 'max:2048', function ($attribute, $value, $fail) {
                 $host = WebsiteService::host((string) $value);
                 if (! $host) {
-                    $fail('Enter a URL with a valid domain.');
+                    $fail(__('Enter a URL with a valid domain.'));
                 } elseif (Website::query()->where('domain', $host)
                     ->when($this->route('website'), fn ($q, $site) => $q->whereKeyNot($site->id))->exists()) {
-                    $fail('A website with this domain already exists.');
+                    $fail(__('A website with this domain already exists.'));
                 }
             }],
             'description' => ['nullable', 'string', 'max:2000'],
@@ -75,7 +75,7 @@ class WebsiteRequest extends FormRequest
             'tracking_config.allowed_custom_keys' => ['array', 'max:50'],
             'tracking_config.allowed_custom_keys.*' => ['string', 'distinct', 'regex:/^[A-Za-z][A-Za-z0-9_]{0,99}$/', function ($attribute, $value, $fail) {
                 if (SensitiveData::isBlockedKey((string) $value)) {
-                    $fail("\"{$value}\" is a blocked key and is never stored.");
+                    $fail(__('":key" is a blocked key and is never stored.', ['key' => $value]));
                 }
             }],
             'tracking_config.excluded_urls' => ['array', 'max:100'],
@@ -95,9 +95,9 @@ class WebsiteRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'tracking_config.default_phone_country_code.regex' => 'Enter digits only, for example 880.',
-            'tracking_config.allowed_paths.*.starts_with' => 'Each allowed path must start with "/".',
-            'tracking_config.allowed_paths.*.not_regex' => 'Allowed paths cannot contain "?" or "#".',
+            'tracking_config.default_phone_country_code.regex' => __('Enter digits only, for example 880.'),
+            'tracking_config.allowed_paths.*.starts_with' => __('Each allowed path must start with "/".'),
+            'tracking_config.allowed_paths.*.not_regex' => __('Allowed paths cannot contain "?" or "#".'),
         ];
     }
 }
