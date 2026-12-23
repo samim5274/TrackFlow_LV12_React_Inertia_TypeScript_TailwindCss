@@ -1,7 +1,86 @@
 <?php
 
+use App\Http\Controllers\AccessController;
+use App\Http\Controllers\Dashboard\AnalyticsController;
+use App\Http\Controllers\Dashboard\ApiKeyController;
+use App\Http\Controllers\Dashboard\DocsController;
+use App\Http\Controllers\Dashboard\DomainController;
+use App\Http\Controllers\Dashboard\EventController;
+use App\Http\Controllers\Dashboard\FailedEventController;
+use App\Http\Controllers\Dashboard\IntegrationController;
+use App\Http\Controllers\Dashboard\MappingController;
+use App\Http\Controllers\Dashboard\PixelController;
+use App\Http\Controllers\Dashboard\QueueController;
+use App\Http\Controllers\Dashboard\RuleController;
+use App\Http\Controllers\Dashboard\SettingsController;
+use App\Http\Controllers\Dashboard\TestEventController;
+use App\Http\Controllers\Dashboard\WebsiteController;
 use App\Http\Controllers\DashboardController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', DashboardController::class)->name('dashboard');
-// Intentionally no public CRUD routes for provider credentials.
+Route::get('access', [AccessController::class, 'show'])->name('access.show');
+Route::post('access', [AccessController::class, 'store'])->middleware('throttle:access-key')->name('access.store');
+
+// There are no user accounts. Every route below is guarded by the access settings.
+Route::middleware('dashboard')->group(function () {
+    Route::get('/', DashboardController::class)->name('dashboard');
+    Route::post('access/leave', [AccessController::class, 'destroy'])->name('access.destroy');
+
+    Route::resource('websites', WebsiteController::class)->except(['create', 'edit']);
+    Route::controller(WebsiteController::class)->prefix('websites/{website}')->name('websites.')->group(function () {
+        Route::post('toggle', 'toggle')->name('toggle');
+        Route::post('public-id', 'regeneratePublicId')->name('public-id');
+        Route::post('secret', 'regenerateSecret')->name('secret');
+        Route::post('events/toggle', 'toggleEvent')->name('events.toggle');
+    });
+    Route::scopeBindings()->prefix('websites/{website}')->name('websites.')->group(function () {
+        Route::post('domains', [DomainController::class, 'store'])->name('domains.store');
+        Route::post('domains/{domain}/verify', [DomainController::class, 'verify'])->name('domains.verify');
+        Route::delete('domains/{domain}', [DomainController::class, 'destroy'])->name('domains.destroy');
+        Route::post('api-keys', [ApiKeyController::class, 'store'])->name('api-keys.store');
+        Route::delete('api-keys/{apiKey}', [ApiKeyController::class, 'destroy'])->name('api-keys.destroy');
+    });
+
+    Route::resource('integrations', IntegrationController::class)->only(['index', 'store', 'update', 'destroy']);
+    Route::post('integrations/{integration}/toggle', [IntegrationController::class, 'toggle'])->name('integrations.toggle');
+    Route::post('integrations/{integration}/test', [IntegrationController::class, 'test'])->middleware('throttle:20,1')->name('integrations.test');
+
+    Route::resource('pixels', PixelController::class)->only(['index', 'store', 'update', 'destroy']);
+    Route::post('pixels/{pixel}/toggle', [PixelController::class, 'toggle'])->name('pixels.toggle');
+    Route::post('pixels/{pixel}/test', [PixelController::class, 'test'])->middleware('throttle:20,1')->name('pixels.test');
+
+    Route::controller(EventController::class)->group(function () {
+        Route::get('events', 'manager')->name('events.manager');
+        Route::get('logs', 'index')->name('events.index');
+        Route::get('logs/export', 'export')->name('events.export');
+        Route::post('logs/prune', 'prune')->name('events.prune');
+        Route::get('logs/{event}', 'show')->name('events.show');
+        Route::post('logs/{event}/retry', 'retry')->name('events.retry');
+        Route::post('logs/{event}/replay', 'replay')->name('events.replay');
+        Route::delete('logs/{event}', 'destroy')->name('events.destroy');
+    });
+
+    Route::get('test-events', [TestEventController::class, 'index'])->name('test-events.index');
+    Route::post('test-events/preview', [TestEventController::class, 'preview'])->name('test-events.preview');
+    Route::post('test-events', [TestEventController::class, 'store'])->middleware('throttle:20,1')->name('test-events.store');
+
+    Route::post('mappings/preview', [MappingController::class, 'preview'])->name('mappings.preview');
+    Route::resource('mappings', MappingController::class)->only(['index', 'store', 'update', 'destroy']);
+    Route::resource('rules', RuleController::class)->only(['index', 'store', 'update', 'destroy']);
+
+    Route::get('analytics', AnalyticsController::class)->name('analytics');
+
+    Route::get('failed', [FailedEventController::class, 'index'])->name('failed.index');
+    Route::post('failed/retry', [FailedEventController::class, 'retry'])->name('failed.retry');
+    Route::post('failed/dismiss', [FailedEventController::class, 'dismiss'])->name('failed.dismiss');
+
+    Route::get('queue', [QueueController::class, 'index'])->name('queue.index');
+    Route::post('queue/failed/{uuid}/retry', [QueueController::class, 'retry'])->whereUuid('uuid')->name('queue.retry');
+    Route::delete('queue/failed/{uuid}', [QueueController::class, 'forget'])->whereUuid('uuid')->name('queue.forget');
+
+    Route::get('docs', DocsController::class)->name('docs');
+
+    Route::get('settings', [SettingsController::class, 'index'])->name('settings.index');
+    Route::put('settings/access', [SettingsController::class, 'updateAccess'])->name('settings.access');
+    Route::post('settings/access-key', [SettingsController::class, 'regenerateKey'])->name('settings.access-key');
+});

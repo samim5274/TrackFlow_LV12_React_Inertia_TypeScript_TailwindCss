@@ -5,6 +5,9 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
+    resolve: {
+        alias: { '@': '/resources/js' },
+    },
     plugins: [
         laravel({
             input: [
@@ -21,7 +24,7 @@ export default defineConfig({
         port: 5173,
         strictPort: true,
         cors: {
-            origin: 'http://127.0.0.1:8000',
+            origin: ['http://127.0.0.1:8000',]
         },
         watch: {
             ignored: ['**/storage/framework/views/**'],

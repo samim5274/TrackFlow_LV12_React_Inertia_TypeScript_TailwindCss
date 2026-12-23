@@ -1,51 +1,59 @@
-import React from 'react';
-import { Head } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
+import { useState } from 'react';
+import { EventDrawer, EventTable } from '@/components/events';
+import { ReportFilterBar } from '@/components/filters';
+import { Icon } from '@/components/icons';
+import { ByLabel, ByPlatform, EventsOverTime, Kpis, Outcome } from '@/components/report';
+import { Card, EmptyState, PageHeader } from '@/components/ui';
+import { iso } from '@/today';
+import type { EventRow, Report, ReportFilters } from '@/types';
 
-type Props = {
-  stats: { businesses: number; events_today: number; delivered: number; failed: number };
-  recentEvents: Array<{ id: number; event_name: string; event_id: string; status: string; created_at: string; website?: { name: string; domain: string } }>;
-};
+type Props = { filters: ReportFilters; report: Report; recentEvents: EventRow[]; setup: { websites: number; integrations: number; events: boolean }; eventNames: string[] };
 
-const Metric = ({ label, value }: { label: string; value: number }) => (
-  <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-    <p className="text-sm text-slate-500 dark:text-slate-400">{label}</p>
-    <p className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">{value.toLocaleString()}</p>
-  </div>
-);
-
-export default function Dashboard({ stats, recentEvents }: Props) {
-  return (
-    <>
-      <Head title="TrackFlow Dashboard" />
-      <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 dark:bg-slate-950 dark:text-white sm:px-8">
-        <div className="mx-auto max-w-7xl">
-          <header className="mb-8 flex flex-wrap items-center justify-between gap-3">
-            <div><p className="text-sm font-medium text-teal-600">TRACKFLOW</p><h1 className="text-2xl font-bold">Tracking Overview</h1></div>
-            <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">Public read-only dashboard</span>
-          </header>
-          <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Metric label="Active businesses" value={stats.businesses} />
-            <Metric label="Events today" value={stats.events_today} />
-            <Metric label="Delivered today" value={stats.delivered} />
-            <Metric label="Failed today" value={stats.failed} />
-          </section>
-          <section className="mt-8 overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-            <div className="border-b border-slate-200 p-5 dark:border-slate-800"><h2 className="font-semibold">Recent events</h2></div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-800"><tr><th className="px-5 py-3">Event</th><th className="px-5 py-3">Website</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Received</th></tr></thead>
-                <tbody>{recentEvents.map((event) => <tr key={event.id} className="border-t border-slate-100 dark:border-slate-800">
-                  <td className="px-5 py-4"><div className="font-medium">{event.event_name}</div><div className="text-xs text-slate-500">{event.event_id}</div></td>
-                  <td className="px-5 py-4">{event.website?.name ?? '—'}<div className="text-xs text-slate-500">{event.website?.domain}</div></td>
-                  <td className="px-5 py-4"><span className="rounded-full bg-slate-100 px-2 py-1 text-xs dark:bg-slate-800">{event.status}</span></td>
-                  <td className="px-5 py-4 text-slate-500">{new Date(event.created_at).toLocaleString()}</td>
-                </tr>)}</tbody>
-              </table>
-              {recentEvents.length === 0 && <p className="p-8 text-center text-sm text-slate-500">No events received yet.</p>}
-            </div>
-          </section>
-        </div>
-      </main>
-    </>
-  );
+export default function Dashboard({ filters, report, recentEvents, setup, eventNames }: Props) {
+    const [open, setOpen] = useState<string | null>(null);
+    const steps = [
+        { done: setup.websites > 0, label: 'Add a website', href: '/websites' },
+        { done: setup.integrations > 0, label: 'Connect a platform', href: '/integrations' },
+        { done: setup.events, label: 'Install the snippet and receive an event', href: '/websites' },
+    ];
+    return (
+        <>
+            <Head title="Overview" />
+            <PageHeader title="Overview" />
+            {steps.some((s) => !s.done) && (
+                <section className="card mb-6 p-5">
+                    <h2 className="text-sm font-semibold">Finish setting up</h2>
+                    <ol className="mt-3 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+                        {steps.map((s) => (
+                            <li key={s.label} className="flex items-center gap-2">
+                                <span className={`grid size-5 place-items-center rounded-full ${s.done ? 'bg-good-soft text-good' : 'border border-line-strong'}`}>{s.done && <Icon name="check" className="size-3" />}</span>
+                                {s.done ? <span className="text-muted">{s.label}<span className="sr-only"> (done)</span></span> : <Link href={s.href} className="font-medium text-brand hover:underline">{s.label}</Link>}
+                            </li>
+                        ))}
+                    </ol>
+                </section>
+            )}
+            <ReportFilterBar url="/" filters={filters} today={iso(report.timezone)} eventNames={eventNames}>
+                {() => (
+                    <div className="space-y-5">
+                        <Kpis report={report} />
+                        <div className="grid gap-5 lg:grid-cols-3">
+                            <EventsOverTime report={report} className="min-w-0 lg:col-span-2" />
+                            <Outcome report={report} />
+                        </div>
+                        <div className="grid gap-5 lg:grid-cols-3">
+                            <ByPlatform report={report} />
+                            <ByLabel title="Events by website" head="Website" rows={report.by_website} />
+                            <ByLabel title="Event types" head="Event" rows={report.by_event} />
+                        </div>
+                        <Card title="Recent events" flush actions={<Link href="/logs" className="text-sm font-medium text-brand hover:underline">All events</Link>}>
+                            {recentEvents.length ? <EventTable events={recentEvents} onOpen={setOpen} /> : <EmptyState icon="bolt" title="No events yet">Events appear here within seconds of being received.</EmptyState>}
+                        </Card>
+                    </div>
+                )}
+            </ReportFilterBar>
+            <EventDrawer id={open} onClose={() => setOpen(null)} />
+        </>
+    );
 }

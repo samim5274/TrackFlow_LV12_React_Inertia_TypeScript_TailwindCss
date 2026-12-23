@@ -1,0 +1,77 @@
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { useState } from 'react';
+import { PlatformSelect } from '@/components/filters';
+import { Badge, Button, Confirm, Dialog, EmptyState, Field, Notice, PageHeader, PlatformTag, Switch } from '@/components/ui';
+import { ago } from '@/lib';
+import type { Option, Platform } from '@/types';
+
+type Pixel = { id: number; name: string; external_id: string; platform: string; integration: string; integration_id: number; integration_active: boolean; credentials: { key: string; masked: string }[]; mode: 'production' | 'test'; has_test_code: boolean; is_active: boolean; last_event_at: string | null; websites: Option[] };
+type Account = Option & { platform: string };
+
+export default function Pixels({ pixels, integrations, platforms }: { pixels: Pixel[]; integrations: Account[]; platforms: Platform[] }) {
+    const [editing, setEditing] = useState<Pixel | 'new' | null>(null);
+    const [removing, setRemoving] = useState<Pixel | null>(null);
+    const [busy, setBusy] = useState<string | null>(null);
+    const [platform, setPlatform] = useState('');
+    const [search, setSearch] = useState('');
+    const rows = pixels.filter((p) => (!platform || p.platform === platform) && `${p.name} ${p.external_id}`.toLowerCase().includes(search.toLowerCase()));
+    const post = (p: Pixel, action: string) => router.post(`/pixels/${p.id}/${action}`, {}, { preserveScroll: true, preserveState: true, onStart: () => setBusy(`${p.id}${action}`), onFinish: () => setBusy(null) });
+    const add = integrations.length ? <Button variant="primary" icon="plus" onClick={() => setEditing('new')}>Add pixel</Button> : <Link href="/integrations" className="btn btn-primary">Connect a platform first</Link>;
+    return (
+        <>
+            <Head title="Pixels & credentials" />
+            <PageHeader title="Pixels & credentials" description="Pixels, datasets, conversion actions and endpoints, and the websites that feed them." actions={add} />
+            {pixels.length > 0 && <div className="mb-4 flex flex-wrap gap-2"><input type="search" aria-label="Name or ID" placeholder="Name or ID" className="input w-full sm:w-64" value={search} onChange={(e) => setSearch(e.target.value)} /><PlatformSelect value={platform} onChange={setPlatform} /></div>}
+            <div className="card overflow-x-auto">
+                {rows.length ? (
+                    <table className="table">
+                        <thead><tr><th>Pixel</th><th>Account</th><th>Websites</th><th>Mode</th><th>Last event</th><th>On</th><th><span className="sr-only">Actions</span></th></tr></thead>
+                        <tbody>{rows.map((p) => (
+                            <tr key={p.id}>
+                                <td className="max-w-72"><span className="font-medium">{p.name}</span><span className="block truncate font-mono text-xs text-muted" title={p.external_id}>{p.external_id}</span></td>
+                                <td><PlatformTag platform={p.platform} /><span className="block text-xs text-muted">{p.integration}{!p.integration_active && ' (disabled)'}</span>{p.credentials.map((c) => <span key={c.key} className="block font-mono text-xs text-muted" title={c.key}>{c.masked}</span>)}</td>
+                                <td>{p.websites.length ? p.websites.map((w) => w.name).join(', ') : <Badge tone="warn" icon="alert">None assigned</Badge>}</td>
+                                <td>{p.mode === 'test' ? <Badge tone="warn">Test</Badge> : <Badge>Production</Badge>}</td>
+                                <td className="whitespace-nowrap text-muted">{ago(p.last_event_at)}</td>
+                                <td><Switch label={`${p.name} enabled`} checked={p.is_active} disabled={busy === `${p.id}toggle`} onChange={() => post(p, 'toggle')} /></td>
+                                <td><span className="flex justify-end gap-1.5"><Button small busy={busy === `${p.id}test`} onClick={() => post(p, 'test')}>Test</Button><Button small onClick={() => setEditing(p)}>Edit</Button><Button small variant="ghost" className="text-bad" onClick={() => setRemoving(p)}>Delete</Button></span></td>
+                            </tr>
+                        ))}</tbody>
+                    </table>
+                ) : <EmptyState icon="key" title={pixels.length ? 'No pixel matches' : 'No pixels yet'} action={pixels.length ? undefined : add}>{pixels.length ? 'Clear the search or platform filter.' : 'A pixel links an account to the websites that send it events.'}</EmptyState>}
+            </div>
+            <Dialog open={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'Add pixel' : `Edit ${editing?.name ?? ''}`}>{editing && <Editor key={editing === 'new' ? 'new' : editing.id} pixel={editing === 'new' ? null : editing} integrations={integrations} platforms={platforms} onDone={() => setEditing(null)} />}</Dialog>
+            <Confirm open={removing !== null} onClose={() => setRemoving(null)} title={`Delete ${removing?.name}?`} busy={busy === 'delete'} onConfirm={() => router.delete(`/pixels/${removing!.id}`, { preserveScroll: true, onStart: () => setBusy('delete'), onFinish: () => { setBusy(null); setRemoving(null); } })}>TrackFlow stops sending to it, and its own event mappings are deleted. Delivery history is kept.</Confirm>
+        </>
+    );
+}
+
+function Editor({ pixel, integrations, platforms, onDone }: { pixel: Pixel | null; integrations: Account[]; platforms: Platform[]; onDone: () => void }) {
+    const { websites } = usePage().props.app;
+    const form = useForm({
+        integration_id: pixel?.integration_id ?? integrations[0].id, name: pixel?.name ?? '', external_id: pixel?.external_id ?? '', mode: pixel?.mode ?? 'production',
+        test_event_code: '', website_ids: pixel?.websites.map((w) => w.id) ?? (websites.length === 1 ? [websites[0].id] : []),
+    });
+    const account = integrations.find((i) => i.id === form.data.integration_id)!;
+    const platform = platforms.find((p) => p.key === account.platform)!;
+    const usesCode = !['google_ads', 'webhook'].includes(platform.key);
+    return (
+        <form className="space-y-4" onSubmit={(e) => {
+            e.preventDefault();
+            const options = { preserveScroll: true, preserveState: true, onSuccess: onDone };
+            form.transform((d) => (pixel ? { ...d, integration_id: undefined } : d));
+            if (pixel) form.put(`/pixels/${pixel.id}`, options);
+            else form.post('/pixels', options);
+        }}>
+            {!pixel && <Field label="Account" error={form.errors.integration_id}><select className="input" value={form.data.integration_id} onChange={(e) => form.setData('integration_id', Number(e.target.value))}>{integrations.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select></Field>}
+            <Field label="Name" error={form.errors.name}><input className="input" required autoFocus value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} /></Field>
+            <Field label={platform.pixel_field.label} help={platform.pixel_field.help} error={form.errors.external_id}><input className="input font-mono" required autoComplete="off" placeholder={platform.pixel_field.placeholder} value={form.data.external_id} onChange={(e) => form.setData('external_id', e.target.value)} /></Field>
+            <fieldset><legend className="label">Websites that send events here</legend>
+                {websites.length ? <div className="max-h-44 space-y-1.5 overflow-y-auto rounded-lg border p-3 text-sm">{websites.map((w) => <label key={w.id} className="flex items-center gap-2"><input type="checkbox" checked={form.data.website_ids.includes(w.id)} onChange={(e) => form.setData('website_ids', e.target.checked ? [...form.data.website_ids, w.id] : form.data.website_ids.filter((id) => id !== w.id))} />{w.name}</label>)}</div> : <Notice>Add a website first, then assign it here.</Notice>}
+            </fieldset>
+            <Field label="Mode" error={form.errors.mode} help={form.data.mode === 'test' ? 'Every event is sent as a test.' : 'Events count as real conversions.'}><select className="input" value={form.data.mode} onChange={(e) => form.setData('mode', e.target.value as 'test')}><option value="production">Production</option><option value="test">Test</option></select></Field>
+            {usesCode && <Field label="Test event code" optional={form.data.mode !== 'test'} help={pixel?.has_test_code ? 'A code is saved. Leave blank to keep it. It is only sent with test events.' : platform.pixel_field.test} error={form.errors.test_event_code}><input className="input font-mono" autoComplete="off" value={form.data.test_event_code} onChange={(e) => form.setData('test_event_code', e.target.value)} /></Field>}
+            <div className="flex justify-end gap-2 pt-2"><Button onClick={onDone}>Cancel</Button><Button type="submit" variant="primary" busy={form.processing}>{pixel ? 'Save changes' : 'Add pixel'}</Button></div>
+        </form>
+    );
+}

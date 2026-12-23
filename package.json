@@ -3,8 +3,10 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "build": "vite build",
-        "dev": "vite"
+        "build": "npm run build:sdk && vite build",
+        "build:sdk": "esbuild resources/sdk/tracker.js --minify --target=es2018 --outfile=public/tracker.js",
+        "dev": "vite",
+        "typecheck": "tsc --noEmit"
     },
     "devDependencies": {
         "@tailwindcss/vite": "^4.3.5",

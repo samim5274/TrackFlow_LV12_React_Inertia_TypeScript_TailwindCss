@@ -1,0 +1,148 @@
+import { Link, router, usePage } from '@inertiajs/react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { Toast } from '@/types';
+import { Icon, type IconName } from './icons';
+import { Badge, Button, CopyButton, Dialog } from './ui';
+
+const NAV: { heading: string; items: { href: string; label: string; icon: IconName }[] }[] = [
+    { heading: 'Monitor', items: [
+        { href: '/', label: 'Overview', icon: 'overview' },
+        { href: '/analytics', label: 'Analytics', icon: 'chart' },
+        { href: '/events', label: 'Event manager', icon: 'bolt' },
+        { href: '/logs', label: 'Event logs', icon: 'list' },
+        { href: '/failed', label: 'Failed events', icon: 'alert' },
+        { href: '/queue', label: 'Queue', icon: 'layers' },
+    ] },
+    { heading: 'Configure', items: [
+        { href: '/websites', label: 'Websites', icon: 'globe' },
+        { href: '/integrations', label: 'Integrations', icon: 'plug' },
+        { href: '/pixels', label: 'Pixels & credentials', icon: 'key' },
+        { href: '/mappings', label: 'Event mapping', icon: 'shuffle' },
+        { href: '/rules', label: 'Tracking rules', icon: 'pointer' },
+        { href: '/test-events', label: 'Test events', icon: 'flask' },
+    ] },
+    { heading: 'System', items: [
+        { href: '/docs', label: 'API documentation', icon: 'book' },
+        { href: '/settings', label: 'Settings', icon: 'settings' },
+    ] },
+];
+
+function Nav({ onNavigate }: { onNavigate?: () => void }) {
+    const { url, props } = usePage();
+    const path = url.split('?')[0];
+    return (
+        <nav aria-label="Main" className="space-y-6">
+            {NAV.map((group) => (
+                <div key={group.heading}>
+                    <p className="mb-1.5 px-3 text-xs text-muted">{group.heading}</p>
+                    <ul className="space-y-0.5">
+                        {group.items.map((item) => {
+                            const active = item.href === '/' ? path === '/' : path.startsWith(item.href);
+                            return (
+                                <li key={item.href}>
+                                    <Link href={item.href} onClick={onNavigate} aria-current={active ? 'page' : undefined}
+                                        className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm ${active ? 'bg-brand-soft font-medium text-brand' : 'hover:bg-sunken'}`}>
+                                        <Icon name={item.icon} className="size-[18px]" />
+                                        <span className="flex-1">{item.label}</span>
+                                        {item.href === '/failed' && props.app.open_failures > 0 && <Badge tone="bad">{props.app.open_failures > 99 ? '99+' : props.app.open_failures}</Badge>}
+                                    </Link>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </div>
+            ))}
+        </nav>
+    );
+}
+
+function ThemeButton() {
+    const [theme, setTheme] = useState(() => document.documentElement.dataset.theme);
+    const next = theme === 'dark' ? 'light' : 'dark';
+    return (
+        <Button variant="ghost" small aria-label={`Switch to ${next} theme`} onClick={() => {
+            document.documentElement.dataset.theme = next;
+            localStorage.setItem('theme', next);
+            setTheme(next);
+        }}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></Button>
+    );
+}
+
+function Toasts() {
+    const [items, setItems] = useState<(Toast & { id: number })[]>([]);
+    const counter = useRef(0);
+    useEffect(() => router.on('flash', (event) => {
+        const toast = event.detail.flash.toast;
+        if (!toast) return;
+        const id = ++counter.current;
+        setItems((list) => [...list.slice(-2), { ...toast, id }]);
+        setTimeout(() => setItems((list) => list.filter((t) => t.id !== id)), toast.type === 'success' ? 5000 : 10000);
+    }), []);
+    const look = { success: ['check', 'text-good'], warning: ['alert', 'text-warn'], error: ['alert', 'text-bad'] } as const;
+    return (
+        <div aria-live="polite" className="fixed right-4 bottom-4 z-50 flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2">
+            {items.map((toast) => (
+                <div key={toast.id} role={toast.type === 'error' ? 'alert' : undefined} className="card flex items-start gap-3 p-3.5 text-sm shadow-lg">
+                    <Icon name={look[toast.type][0]} className={`mt-0.5 size-4 ${look[toast.type][1]}`} />
+                    <p className="min-w-0 flex-1 break-words">{toast.message}</p>
+                    <button aria-label="Dismiss" onClick={() => setItems((list) => list.filter((t) => t.id !== toast.id))}><Icon name="close" className="size-4 text-muted" /></button>
+                </div>
+            ))}
+        </div>
+    );
+}
+
+/** A new secret is shown exactly once. */
+function SecretDialog() {
+    const [secret, setSecret] = useState<{ label: string; value: string } | null>(null);
+    useEffect(() => router.on('flash', (event) => event.detail.flash.secret && setSecret(event.detail.flash.secret)), []);
+    return (
+        <Dialog open={secret !== null} onClose={() => setSecret(null)} title={secret?.label ?? ''}>
+            <p className="text-sm">Copy this now and keep it on your server. It is not shown again.</p>
+            <pre className="code mt-4 break-all whitespace-pre-wrap">{secret?.value}</pre>
+            <div className="mt-4 flex justify-end gap-2">
+                <CopyButton value={secret?.value ?? ''} />
+                <Button small variant="primary" onClick={() => setSecret(null)}>I have saved it</Button>
+            </div>
+        </Dialog>
+    );
+}
+
+const Brand = () => (
+    <Link href="/" className="flex items-center gap-2 font-semibold">
+        <svg viewBox="0 0 24 24" className="size-6 text-brand" aria-hidden="true"><path d="M3 7h8a4 4 0 0 1 4 4v2a4 4 0 0 0 4 4h2M3 17h5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /><circle cx="11.500" cy="17" r="2" fill="currentColor" /></svg>
+        TrackFlow
+    </Link>
+);
+
+export default function Layout({ children }: { children: ReactNode }) {
+    const { app } = usePage().props;
+    const [menu, setMenu] = useState(false);
+    const access = { public: 'Public dashboard', lan: 'LAN only', allowlist: 'IP allowlist' }[app.access_mode] ?? app.access_mode;
+    return (
+        <div className="min-h-screen lg:pl-60">
+            <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-surface focus:p-3">Skip to content</a>
+            <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r bg-surface lg:flex">
+                <div className="px-5 py-5"><Brand /></div>
+                <div className="flex-1 overflow-y-auto px-2 pb-4"><Nav /></div>
+                <div className="flex items-center justify-between border-t px-4 py-3">
+                    <Link href="/settings" className="flex items-center gap-1.5 text-xs text-muted hover:text-ink">
+                        <Icon name={app.access_mode === 'public' && !app.access_key_enabled ? 'alert' : 'lock'} className="size-3.5" />{access}
+                    </Link>
+                    <span className="flex">
+                        {app.access_key_enabled && <Button variant="ghost" small onClick={() => router.post('/access/leave')}>Lock</Button>}
+                        <ThemeButton />
+                    </span>
+                </div>
+            </aside>
+            <div className="sticky top-0 z-20 flex items-center justify-between border-b bg-surface px-4 py-3 lg:hidden">
+                <Brand />
+                <span className="flex"><ThemeButton /><Button variant="ghost" small aria-label="Open menu" onClick={() => setMenu(true)}><Icon name="menu" className="size-5" /></Button></span>
+            </div>
+            <Dialog open={menu} onClose={() => setMenu(false)} title="Menu" side><Nav onNavigate={() => setMenu(false)} /></Dialog>
+            <main id="main" className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">{children}</main>
+            <Toasts />
+            <SecretDialog />
+        </div>
+    );
+}
