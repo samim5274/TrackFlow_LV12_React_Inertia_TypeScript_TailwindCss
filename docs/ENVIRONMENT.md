@@ -19,7 +19,7 @@ Required: `APP_KEY`, `APP_URL`, `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATAB
 | `TRACKING_QUEUE_PROCESS` / `TRACKING_QUEUE_DELIVER` | `default` | Queue names |
 | `TRACKFLOW_WEBHOOK_ALLOW_HTTP` | false | Allow plain-http webhooks |
 | `TRACKFLOW_WEBHOOK_UNSAFE_HOSTS` | – | Development only: hosts that skip the private-network check |
-| `META_GRAPH_VERSION`, `GOOGLE_DATA_MANAGER_VERSION`, `TIKTOK_API_VERSION`, `SNAPCHAT_API_VERSION` | v25.0, v1, v1.3, v3 | API versions; can be overridden per integration |
+| `META_GRAPH_VERSION`, `GOOGLE_DATA_MANAGER_VERSION`, `TIKTOK_API_VERSION`, `SNAPCHAT_API_VERSION` | v27.0, v1, v1.3, v3 | API versions; can be overridden per integration |
 | `META_GRAPH_URL`, `GOOGLE_DATA_MANAGER_URL`, `GOOGLE_OAUTH_TOKEN_URL`, `TIKTOK_API_URL`, `SNAPCHAT_API_URL` | official hosts | Point at a mock when testing |
 
 After a change in production run `php artisan config:cache` and `php artisan queue:restart`.

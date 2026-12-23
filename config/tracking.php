@@ -23,6 +23,15 @@ return [
     'log_retention_days' => (int) env('TRACKING_LOG_RETENTION_DAYS', 30),
     'audit_retention_days' => (int) env('TRACKING_AUDIT_RETENTION_DAYS', 365),
 
+    // Never stored, in custom_data, context or query strings. A website can add its own.
+    'blocked_keys' => array_values(array_filter(array_map('trim', explode(',', (string) env(
+        'TRACKING_BLOCKED_KEYS',
+        'nid,patient,disease,diagnosis,doctor,prescription,medical_record,blood_group',
+    ))))),
+
+    // Key for finding one person's events. Defaults to one derived from APP_KEY.
+    'identity_index_key' => env('TRACKFLOW_INDEX_KEY'),
+
     'queues' => [
         'process' => env('TRACKING_QUEUE_PROCESS', 'default'),
         'deliver' => env('TRACKING_QUEUE_DELIVER', 'default'),
@@ -57,7 +66,7 @@ return [
     'platforms' => [
         'meta' => [
             'base_url' => env('META_GRAPH_URL', 'https://graph.facebook.com'),
-            'api_version' => env('META_GRAPH_VERSION', 'v25.0'),
+            'api_version' => env('META_GRAPH_VERSION', 'v27.0'),
         ],
         'google_ads' => [
             'base_url' => env('GOOGLE_DATA_MANAGER_URL', 'https://datamanager.googleapis.com'),

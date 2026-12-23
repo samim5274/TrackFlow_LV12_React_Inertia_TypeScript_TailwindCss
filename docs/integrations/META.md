@@ -14,6 +14,6 @@
 
 **Deduplication with the pixel:** same event name and `event_id` within 48 hours.
 
-Default version v25.0; change it with `META_GRAPH_VERSION` or per integration.
+Default version v27.0; change it with `META_GRAPH_VERSION` or per integration.
 
 Reference: https://developers.facebook.com/docs/marketing-api/conversions-api

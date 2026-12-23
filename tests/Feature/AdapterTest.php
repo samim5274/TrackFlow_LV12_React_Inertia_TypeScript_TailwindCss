@@ -32,7 +32,7 @@ class AdapterTest extends TestCase
         ]]);
 
         $request = $this->payload();
-        $this->assertSame('https://graph.facebook.com/v25.0/1234567890/events?access_token=meta-token-1234567890', $request->url());
+        $this->assertSame('https://graph.facebook.com/v27.0/1234567890/events?access_token=meta-token-1234567890', $request->url());
         $data = $request->data();
         $this->assertArrayNotHasKey('test_event_code', $data);
         $this->assertArrayNotHasKey('access_token', $data);

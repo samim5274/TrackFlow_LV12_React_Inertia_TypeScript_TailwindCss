@@ -14,6 +14,8 @@ class DashboardAccess
         '127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '169.254.0.0/16', '::1/128', 'fc00::/7', 'fe80::/10',
     ];
 
+    private const PROXY_HEADERS = ['X-Forwarded-For', 'Forwarded', 'X-Forwarded-Host', 'X-Forwarded-Proto', 'X-Real-IP', 'CF-Connecting-IP', 'True-Client-IP', 'Via'];
+
     public function networkAllows(Request $request, DashboardAccessSetting $settings): bool
     {
         $mode = $settings->effectiveMode();
@@ -23,7 +25,7 @@ class DashboardAccess
 
         // Behind a proxy we were not told to trust, the peer address is the proxy's, so
         // every visitor would look local. Refuse instead of guessing.
-        $forwarded = $request->headers->has('X-Forwarded-For') || $request->headers->has('Forwarded');
+        $forwarded = collect(self::PROXY_HEADERS)->contains(fn (string $h) => filled($request->headers->get($h)));
         if ($forwarded && ! $request->isFromTrustedProxy()) {
             return false;
         }

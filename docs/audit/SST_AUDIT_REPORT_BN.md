@@ -61,7 +61,7 @@ flowchart LR
 
 - **Unique index:** `website_id + event_name + event_id`; একসঙ্গে দুটি request এলেও একটি জমা হয়।
 - **পাঠানোর পর worker crash:** event আবার যেতে পারে, কিন্তু একই `event_id` (Google-এ `transactionId`) যায়, তাই প্ল্যাটফর্ম duplicate বাদ দিতে পারে। এটি at-least-once পদ্ধতির স্বাভাবিক সীমা।
-- **Queue-র সময়সীমা:** job timeout 60 সেকেন্ড, `retry_after` 90 সেকেন্ড; job-এর `tries=3` শুধু অবকাঠামোর ত্রুটির জন্য, প্ল্যাটফর্মের retry আলাদা।
+- **Queue-র সময়সীমা:** job timeout 60 সেকেন্ড, `retry_after` 180 সেকেন্ড; job-এর `tries=3` শুধু অবকাঠামোর ত্রুটির জন্য, প্ল্যাটফর্মের retry আলাদা।
 - **`trackflow:sweep`:** `stored` event 1 মিনিট পরেই উদ্ধার হয়। 1 ঘণ্টা শুধু `queued`-এর জন্য, কারণ সেগুলো সাধারণত সারিতেই থাকে।
 - **Mapping:** pixel-নির্দিষ্ট নিয়ম আগে; শর্ত না মিললে default-এ ফেরে না।
 - **SDK:** একই URL-এ দ্বিতীয় `PageView` যায় না; retry-তে `event_id` একই থাকে; settings না এলে কিছু পাঠায় না।

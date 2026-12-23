@@ -41,10 +41,13 @@ class SweepCommand extends Command
         // Retries normally run from their delayed job; allow it some slack first.
         $sync = config('queue.default') === 'sync';
         $deliveries = EventDelivery::query()
-            ->where(fn ($q) => $q->where('status', 'retrying')->where('next_retry_at', '<', $sync ? now() : now()->subMinutes(5)))
+            ->where(fn ($q) => $q->where('status', 'retrying')->where('next_retry_at', '<', $sync ? now() : now()->subMinutes(5))
+                // "updated_at" moves when a job is re-queued here, so a stopped worker gets one job per hour, not per minute.
+                ->where(fn ($w) => $w->whereColumn('updated_at', '<=', 'next_retry_at')->orWhere('updated_at', '<', now()->subHour())))
             ->orWhere(fn ($q) => $q->where('status', 'pending')->where('updated_at', '<', now()->subHour()))
             ->orderBy('id')->limit(1000)->pluck('id');
         foreach ($deliveries as $id) {
+            EventDelivery::query()->whereKey($id)->update(['updated_at' => now()]);
             DeliverTrackingEvent::dispatch($id)->onQueue(config('tracking.queues.deliver'));
         }
 

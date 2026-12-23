@@ -102,8 +102,10 @@ class PipelineTest extends TestCase
         $this->assertTrue($delivery->next_retry_at->between(now()->addSeconds(25), now()->addSeconds(40)));
         Queue::assertPushed(DeliverTrackingEvent::class, fn ($job) => $job->delay >= 30);
 
+        $this->travelTo($delivery->next_retry_at);
         $deliveries->attempt($delivery->id);
         $this->assertTrue($delivery->refresh()->next_retry_at->gt(now()->addSeconds(110)), 'Backoff grows.');
+        $this->travelTo($delivery->next_retry_at);
         $deliveries->attempt($delivery->id);
         $this->assertSame(['failed', 3], [$delivery->refresh()->status, $delivery->attempts]);
         $this->assertTrue(FailedEventRecord::sole()->is_retryable);

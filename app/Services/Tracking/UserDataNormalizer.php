@@ -120,6 +120,9 @@ class UserDataNormalizer
     /** International digits without "+". A local number gets the website's country code. */
     public function phoneDigits(string $value, ?string $countryCode): string
     {
+        $value = strtr($value, array_combine(['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'], range(0, 9)));
+        // "+880 (0)1712…" shows a trunk zero that is not part of the international number.
+        $value = str_replace('(0)', '', $value);
         $international = str_starts_with(trim($value), '+') || str_starts_with(trim($value), '00');
         $digits = ltrim((string) preg_replace('/\D/', '', $value), '0');
         $hadTrunkZero = ! $international && str_starts_with((string) preg_replace('/\D/', '', $value), '0');

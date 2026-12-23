@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\TrackingEvent;
+use App\Models\Website;
 use App\Services\Analytics\AnalyticsAggregator;
 use App\Services\Tracking\ProviderRegistry;
 use Illuminate\Database\Eloquent\Builder;
@@ -41,6 +42,7 @@ class EventFilterRequest extends FormRequest
     {
         $f = $this->filters();
         $days = app(AnalyticsAggregator::class);
+        $timezone = $days->timezone($f['website_id'] ? Website::query()->find($f['website_id']) : null);
         $sort = $f['sort'] ?: '-received_at';
 
         return TrackingEvent::query()
@@ -50,8 +52,8 @@ class EventFilterRequest extends FormRequest
             ->when($f['source'], fn ($q, $v) => $q->where('source', $v))
             ->when($f['test'], fn ($q, $v) => $q->where('is_test', $v === 'only'))
             ->when($f['platform'], fn ($q, $v) => $q->whereHas('deliveries', fn ($d) => $d->where('provider', $v)))
-            ->when($f['from'], fn ($q, $v) => $q->where('received_at', '>=', $days->bounds($v)[0]))
-            ->when($f['to'], fn ($q, $v) => $q->where('received_at', '<', $days->bounds($v)[1]))
+            ->when($f['from'], fn ($q, $v) => $q->where('received_at', '>=', $days->bounds($v, $timezone)[0]))
+            ->when($f['to'], fn ($q, $v) => $q->where('received_at', '<', $days->bounds($v, $timezone)[1]))
             // Prefix match, so the index on event names and IDs stays usable.
             ->when($f['search'], function ($q, $v) {
                 $like = str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $v).'%';

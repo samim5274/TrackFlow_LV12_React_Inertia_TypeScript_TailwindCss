@@ -19,8 +19,8 @@ class RetentionService
         foreach ($only ? [$only] : Website::query()->lazyById() as $website) {
             $keep = $website->retention();
             // Whole reporting days, so a frozen total never describes half a day.
-            $eventCutoff = $this->analytics->today()->subDays($keep['events_days'])->utc();
-            $this->analytics->freezeBefore($eventCutoff);
+            $eventCutoff = $this->analytics->today($website)->subDays($keep['events_days'])->utc();
+            $this->analytics->freezeBefore($website, $eventCutoff);
 
             do {
                 $deleted = TrackingEvent::query()->where('website_id', $website->id)->where('received_at', '<', $eventCutoff)->limit(1000)->delete();
@@ -31,8 +31,9 @@ class RetentionService
             $old = fn () => DB::table('tracking_events')->where('website_id', $website->id)
                 ->where('received_at', '<', $piiCutoff)->whereNotNull('user_data')->whereNotIn('processing_status', TrackingEvent::PENDING);
             while (($ids = $old()->limit(1000)->pluck('id'))->isNotEmpty()) {
-                DB::table('event_deliveries')->whereIn('tracking_event_id', $ids)->update(['request_payload' => null]);
-                $totals['identities'] += DB::table('tracking_events')->whereIn('id', $ids)->update(['user_data' => null]);
+                DB::table('event_deliveries')->whereIn('tracking_event_id', $ids)->update(['request_payload' => null, 'response_body' => null]);
+                $this->eraseContext($ids->all());
+                $totals['identities'] += DB::table('tracking_events')->whereIn('id', $ids)->update(['user_data' => null, 'email_index' => null, 'phone_index' => null]);
             }
 
             do {
@@ -47,5 +48,17 @@ class RetentionService
         }
 
         return $totals;
+    }
+
+    /** Page titles, referrers and visitor IDs can identify a person; campaign data cannot. @param list<int> $ids */
+    private function eraseContext(array $ids): void
+    {
+        foreach (DB::table('tracking_events')->whereIn('id', $ids)->whereNotNull('context')->get(['id', 'context']) as $row) {
+            $context = (array) json_decode($row->context, true);
+            $kept = array_diff_key($context, array_flip(['title', 'referrer', 'client_id', 'session_id']));
+            if ($kept !== $context) {
+                DB::table('tracking_events')->where('id', $row->id)->update(['context' => $kept ? json_encode($kept) : null]);
+            }
+        }
     }
 }

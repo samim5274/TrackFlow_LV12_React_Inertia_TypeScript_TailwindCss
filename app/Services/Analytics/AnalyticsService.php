@@ -20,7 +20,8 @@ class AnalyticsService
      */
     public function filters(array $input): array
     {
-        $today = $this->aggregator->today();
+        $website = isset($input['website_id']) ? Website::query()->find((int) $input['website_id']) : null;
+        $today = $this->aggregator->today($website);
 
         return [
             'from' => $input['from'] ?? $today->copy()->subDays(6)->toDateString(),
@@ -40,7 +41,8 @@ class AnalyticsService
             'from' => Carbon::parse($filters['from'])->subDays($days)->toDateString(),
             'to' => Carbon::parse($filters['from'])->subDay()->toDateString(),
         ];
-        $this->aggregator->refresh($previous['from'], $filters['to']);
+        $website = $filters['website_id'] ? Website::query()->find($filters['website_id']) : null;
+        $this->aggregator->refresh($previous['from'], $filters['to'], $filters['website_id']);
 
         $totals = $this->row($this->query($filters)->selectRaw(self::SUMS)->first());
         $before = $this->row($this->query($previous)->selectRaw(self::SUMS)->first());
@@ -63,7 +65,7 @@ class AnalyticsService
             'by_website' => $this->byWebsite($filters),
             'by_event' => $this->query($filters)->groupBy('event_name')->selectRaw('event_name as label, '.self::SUMS)
                 ->orderByDesc('total')->orderBy('event_name')->limit(10)->get()->map(fn ($r) => ['label' => $r->label, ...$this->row($r)])->all(),
-            'timezone' => $this->aggregator->timezone(),
+            'timezone' => $this->aggregator->timezone($website),
         ];
     }
 

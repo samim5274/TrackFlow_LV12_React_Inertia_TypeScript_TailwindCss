@@ -16,7 +16,12 @@ class SiteConfigController extends Controller
             return response()->json(['message' => 'Unknown website.'], 404);
         }
 
-        $config = $website->trackingConfig();
+        $policy = $website->privacy();
+        $config = $policy->config;
+        $attribution = $website->attribution();
+        if ($policy->healthcare) {
+            $attribution = [...$attribution, 'capture_utm' => false, 'capture_click_ids' => (bool) $config['healthcare_click_ids']];
+        }
 
         return response()->json([
             'auto' => [
@@ -30,10 +35,19 @@ class SiteConfigController extends Controller
             'consent_mode' => $config['consent_mode'],
             'meta_pixel_bridge' => $config['meta_pixel_bridge'],
             'disabled_events' => $config['disabled_events'],
-            'attribution' => $website->attribution(),
+            'attribution' => $attribution,
+            ...array_filter(['privacy' => $policy->forSdk(), 'banner' => $this->banner($config['consent_banner'])]),
             'currency' => $website->currency,
             'rules' => $website->rules()->where('is_enabled', true)->orderBy('priority')->orderBy('id')->limit(100)
                 ->get(['id', 'trigger_type', 'selector', 'url_operator', 'url_value', 'event_name', 'parameters', 'value', 'currency', 'once_per_page']),
         ])->header('Cache-Control', 'public, max-age=60');
+    }
+
+    /** @param array<string, mixed> $banner @return array<string, mixed>|null */
+    private function banner(array $banner): ?array
+    {
+        return ($banner['enabled'] ?? false)
+            ? array_filter(['language' => $banner['language'] ?? 'auto', 'privacy_url' => $banner['privacy_url'] ?? null])
+            : null;
     }
 }

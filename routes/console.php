@@ -11,5 +11,6 @@ Artisan::command('inspire', function () {
 Schedule::command('trackflow:sweep')->everyMinute()->withoutOverlapping(10);
 Schedule::command('trackflow:aggregate')->everyTenMinutes()->withoutOverlapping(10);
 Schedule::command('trackflow:confirm')->everyFifteenMinutes()->withoutOverlapping(30);
-Schedule::command('trackflow:prune')->dailyAt('03:10')->withoutOverlapping(120);
-Schedule::command('queue:prune-failed --hours=720')->dailyAt('03:40');
+// At night for the people who use the dashboard, whatever the server's clock says.
+Schedule::command('trackflow:prune')->timezone(config('tracking.reporting_timezone'))->dailyAt('03:10')->withoutOverlapping(120);
+Schedule::command('queue:prune-failed --hours=720')->timezone(config('tracking.reporting_timezone'))->dailyAt('03:40');

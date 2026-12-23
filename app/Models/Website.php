@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Tracking\PrivacyPolicy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -25,6 +26,15 @@ class Website extends Model
         'default_phone_country_code' => null,
         'meta_pixel_bridge' => false,
         'disabled_events' => [],
+        'report_in_own_timezone' => false,
+        'healthcare_mode' => false,
+        'allowed_events' => ['PageView', 'Contact'],
+        'allowed_paths' => [],
+        'allowed_custom_keys' => [],
+        'healthcare_click_ids' => false,
+        'excluded_urls' => [],
+        'blocked_keys' => [],
+        'consent_banner' => ['enabled' => false, 'language' => 'auto', 'privacy_url' => null],
     ];
 
     public const ATTRIBUTION_DEFAULTS = [
@@ -90,6 +100,11 @@ class Website extends Model
     public function trackingConfig(): array
     {
         return array_replace(self::TRACKING_DEFAULTS, $this->tracking_config ?? []);
+    }
+
+    public function privacy(): PrivacyPolicy
+    {
+        return new PrivacyPolicy($this);
     }
 
     /** @return array<string, mixed> */

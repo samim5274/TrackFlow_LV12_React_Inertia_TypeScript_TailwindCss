@@ -15,35 +15,77 @@ final class SensitiveData
 
     private const EMAIL = '/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/i';
 
+    /** Bangladeshi mobile numbers need a leading 0 or 88, so Unix timestamps such as 1712345678 stay intact. */
+    private const PHONE = '/(?<![\d\pL])(?:(?:(?:\+|00)?88[\s\-]?)0?|0)1[3-9]\d{2}[\s\-]?\d{3}[\s\-]?\d{3}(?!\d)|\+[1-9](?:[\s\-().]*\d){7,14}(?!\d)/u';
+
+    private const PHONE_KEY = '/(^|[_\-\s.])(phone|mobile|telephone|tel|whatsapp|msisdn|cell)([_\-\s.]|$|no$|number$)/i';
+
+    /** Identifiers and amounts are never treated as phone numbers. */
+    private const NUMERIC_KEY = '/(^|[_\-\s.])(ids?|sku|code|number|no|ref|reference|invoice|value|price|amount|quantity|qty|total|subtotal|tax|shipping|discount|time|timestamp|date|version|t)$/i';
+
+    /** @param list<string> $extra */
+    public static function isBlockedKey(string $key, array $extra = []): bool
+    {
+        if (preg_match(self::FORBIDDEN_KEY, $key)) {
+            return true;
+        }
+        $spaced = strtolower((string) preg_replace(['/([a-z\d])([A-Z])/', '/[^A-Za-z\d]+/'], ['$1 $2', ' '], $key));
+        $squashed = str_replace(' ', '', $spaced);
+        foreach ([...config('tracking.blocked_keys'), ...$extra] as $word) {
+            $word = strtolower(trim((string) preg_replace('/[^A-Za-z\d]+/', ' ', $word)));
+            if ($word === '') {
+                continue;
+            }
+            $joined = str_replace(' ', '', $word);
+            // Short words must stand alone: "nid" is not part of "unidentified".
+            if (str_contains(" {$spaced} ", " {$word} ") || $squashed === $joined || (strlen($joined) >= 6 && str_contains($squashed, $joined))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public static function looksPersonal(string $text): bool
+    {
+        return (bool) (preg_match(self::EMAIL, $text) || preg_match(self::PHONE, self::latinDigits($text)));
+    }
+
+    public static function latinDigits(string $text): string
+    {
+        return strtr($text, ['০' => '0', '১' => '1', '২' => '2', '৩' => '3', '৪' => '4', '৫' => '5', '৬' => '6', '৭' => '7', '৮' => '8', '৯' => '9']);
+    }
+
     /**
-     * Drops forbidden keys, redacts card numbers and e-mail addresses, and bounds size.
+     * Drops blocked keys, redacts card numbers, phone numbers and e-mail addresses, and bounds size.
      *
      * @param  array<mixed>  $data
+     * @param  list<string>  $blocked  Extra key names for this website.
      * @return array<mixed>
      */
-    public static function sanitize(array $data, int $depth = 0): array
+    public static function sanitize(array $data, array $blocked = [], int $depth = 0, string $parent = ''): array
     {
         $clean = [];
 
         foreach (array_slice($data, 0, 200, true) as $key => $value) {
-            if (is_string($key) && preg_match(self::FORBIDDEN_KEY, $key)) {
+            if (is_string($key) && self::isBlockedKey($key, $blocked)) {
                 continue;
             }
             if (is_array($value)) {
                 if ($depth < 5) {
-                    $clean[$key] = self::sanitize($value, $depth + 1);
+                    $clean[$key] = self::sanitize($value, $blocked, $depth + 1, is_string($key) ? $key : $parent);
                 }
 
                 continue;
             }
-            $clean[$key] = is_string($value) || is_int($value) ? self::scalar($value) : $value;
+            $clean[$key] = is_string($value) || is_int($value) ? self::scalar($value, is_string($key) ? $key : $parent) : $value;
         }
 
         return $clean;
     }
 
-    /** Redacts secrets and personal data from query strings; drops credentials and fragments. */
-    public static function cleanUrl(?string $url): ?string
+    /** Redacts secrets and personal data from paths and query strings; drops credentials and fragments. @param list<string> $blocked */
+    public static function cleanUrl(?string $url, array $blocked = []): ?string
     {
         $parts = $url ? parse_url($url) : false;
         if (! $parts || ! isset($parts['host']) || ! in_array($parts['scheme'] ?? '', ['http', 'https'], true)) {
@@ -53,16 +95,18 @@ final class SensitiveData
         parse_str($parts['query'] ?? '', $query);
         foreach ($query as $key => $value) {
             $text = is_string($value) ? $value : (string) json_encode($value);
-            if (preg_match(self::FORBIDDEN_KEY, (string) $key)
+            if (self::isBlockedKey((string) $key, $blocked)
                 || preg_match('/^(token|code|key|session|email|e-?mail|phone|tel|mobile|name|firstname|lastname|address)$/i', (string) $key)
-                || preg_match(self::EMAIL, $text)) {
+                || preg_match(self::PHONE_KEY, (string) $key)
+                || preg_match(self::EMAIL, $text)
+                || (! preg_match(self::NUMERIC_KEY, (string) $key) && preg_match(self::PHONE, self::latinDigits($text)))) {
                 $query[$key] = 'redacted';
             }
         }
 
         $clean = $parts['scheme'].'://'.$parts['host']
             .(isset($parts['port']) ? ':'.$parts['port'] : '')
-            .($parts['path'] ?? '/')
+            .implode('/', array_map(fn ($part) => self::looksPersonal(rawurldecode($part)) ? 'redacted' : $part, explode('/', $parts['path'] ?? '/')))
             .($query ? '?'.http_build_query($query) : '');
 
         return mb_substr($clean, 0, 2048);
@@ -150,13 +194,20 @@ final class SensitiveData
         return mb_strlen($value) <= 4 ? '***' : mb_substr($value, 0, 2).'***'.mb_substr($value, -2);
     }
 
-    private static function scalar(string|int $value): string|int
+    private static function scalar(string|int $value, string $key = ''): string|int
     {
         if (is_string($value)) {
             $value = mb_substr($value, 0, 1000);
             if (preg_match(self::EMAIL, $value)) {
                 return '[redacted]';
             }
+        }
+        $latin = self::latinDigits((string) $value);
+        if (preg_match(self::PHONE_KEY, $key) && preg_match_all('/\d/', $latin) >= 7) {
+            return '[redacted]';
+        }
+        if (! preg_match(self::NUMERIC_KEY, $key) && preg_match(self::PHONE, $latin)) {
+            $value = (string) preg_replace(self::PHONE, '[redacted]', $latin);
         }
 
         $digits = preg_replace('/[ \-]/', '', (string) $value);

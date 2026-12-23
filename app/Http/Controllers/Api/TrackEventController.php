@@ -47,7 +47,7 @@ class TrackEventController extends Controller
     public function show(Request $request, string $eventId): JsonResponse
     {
         $events = TrackingEvent::with('deliveries')
-            ->where('website_id', $this->website($request)->id)->where('event_id', $eventId)
+            ->where('website_id', $this->website($request)->id)->where('event_id', $this->website($request)->privacy()->eventId($eventId))
             ->limit(20)->get();
         abort_if($events->isEmpty(), 404, 'Event not found.');
 

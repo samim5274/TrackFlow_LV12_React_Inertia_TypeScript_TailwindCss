@@ -22,6 +22,12 @@ class MappingResolver
     /** Returns the mapped event, or a sentence explaining why the pixel does not receive it. */
     public function resolve(TrackingEvent $event, TrackingPixel $pixel, Website $website): MappedEvent|string
     {
+        // Checked on every delivery, retry and replay, because the rules may have changed since the event arrived.
+        $policy = $website->privacy();
+        if ($reason = $policy->blocks($event->event_name, $event->event_source_url, $event->consent)) {
+            return PrivacyPolicy::explain($reason);
+        }
+        $event = $policy->restrict($event);
         $adapter = $this->registry->for($pixel->integration->platform);
         $mappings = $this->mappingsFor($website, $pixel, $event->event_name);
         $view = $this->view($event);
@@ -35,14 +41,14 @@ class MappingResolver
                 return "{$event->event_name} is disabled for this platform.";
             }
 
-            return $this->build($event, $website, $mapping->target_event, $this->parameters($mapping, $view));
+            return $this->build($event, $website, $pixel, $mapping->target_event, $this->parameters($mapping, $view));
         }
 
         $target = $adapter->defaultEventName($event->event_name);
 
         return $target === null
             ? "No mapping for {$event->event_name} on {$adapter->label()}."
-            : $this->build($event, $website, $target, []);
+            : $this->build($event, $website, $pixel, $target, []);
     }
 
     /**
@@ -119,7 +125,7 @@ class MappingResolver
     }
 
     /** @param array<string, mixed> $parameters */
-    private function build(TrackingEvent $event, Website $website, string $target, array $parameters): MappedEvent
+    private function build(TrackingEvent $event, Website $website, TrackingPixel $pixel, string $target, array $parameters): MappedEvent
     {
         $custom = array_replace($event->custom_data ?? [], $parameters);
         if (isset($custom['value']) && is_numeric($custom['value'])) {
@@ -127,6 +133,14 @@ class MappingResolver
             $custom['currency'] = strtoupper((string) ($custom['currency'] ?? $website->currency));
         }
 
-        return new MappedEvent($event, $target, $event->user_data ?? [], $custom, $website->trackingConfig()['default_phone_country_code']);
+        $user = $event->user_data ?? [];
+        if (! $pixel->setting('send_ip', true)) {
+            unset($user['client_ip_address']);
+        }
+        if (! $pixel->setting('send_user_agent', true)) {
+            unset($user['client_user_agent']);
+        }
+
+        return new MappedEvent($event, $target, $user, $custom, $website->trackingConfig()['default_phone_country_code']);
     }
 }

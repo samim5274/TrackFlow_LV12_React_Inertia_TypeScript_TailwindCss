@@ -24,7 +24,9 @@ class DeliveryService
     public function attempt(int $deliveryId): void
     {
         $claimed = EventDelivery::query()->whereKey($deliveryId)
-            ->whereIn('status', ['pending', 'retrying'])
+            // A leftover job must not cut the retry delay short.
+            ->where(fn ($q) => $q->where('status', 'pending')
+                ->orWhere(fn ($r) => $r->where('status', 'retrying')->where(fn ($t) => $t->whereNull('next_retry_at')->orWhere('next_retry_at', '<=', now()))))
             ->update(['status' => 'processing', 'last_attempt_at' => now(), 'next_retry_at' => null]);
         if (! $claimed) {
             return;
@@ -33,6 +35,12 @@ class DeliveryService
         $delivery = EventDelivery::with(['event.website.mappings.parameters', 'pixel.integration.credentials'])->findOrFail($deliveryId);
         $pixel = $delivery->pixel;
 
+        if ($delivery->attempts >= config('tracking.delivery.max_attempts')) {
+            // Only reachable when a worker died after counting its last attempt.
+            $this->fail($delivery, 'worker_interrupted', 'The worker stopped during every attempt. Check the server log, then retry.', true);
+
+            return;
+        }
         if (! $pixel || ! $pixel->is_active || ! $pixel->integration->is_active) {
             $this->skip($delivery, 'The pixel or its integration is disabled or was deleted.');
 
@@ -55,6 +63,10 @@ class DeliveryService
             $mapped = $this->mapping->resolve($delivery->event, $pixel, $delivery->event->website);
             $reason = is_string($mapped) ? $mapped : $adapter->skipReason($mapped, $pixel);
             if ($reason !== null) {
+                $off = array_keys(array_filter(['IP address' => ! $pixel->setting('send_ip', true), 'user agent' => ! $pixel->setting('send_user_agent', true)]));
+                if (! is_string($mapped) && $off) {
+                    $reason .= ' Sending the '.implode(' and ', $off).' is turned off for this pixel.';
+                }
                 $this->skip($delivery, $reason);
 
                 return;

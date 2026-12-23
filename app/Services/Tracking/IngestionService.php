@@ -6,11 +6,11 @@ use App\DTO\IngestResult;
 use App\Jobs\ProcessTrackingEvent;
 use App\Models\TrackingEvent;
 use App\Models\Website;
-use App\Support\SensitiveData;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Throwable;
@@ -27,6 +27,7 @@ class IngestionService
     public function __construct(
         private readonly UserDataNormalizer $normalizer,
         private readonly TrackingLogger $logger,
+        private readonly IdentityIndex $identities,
     ) {}
 
     /**
@@ -36,7 +37,8 @@ class IngestionService
     public function ingest(Website $website, array $raw, string $source, Request $request): IngestResult
     {
         $receivedAt = now();
-        $config = $website->trackingConfig();
+        $policy = $website->privacy();
+        $config = $policy->config;
         $eventId = is_scalar($raw['event_id'] ?? null) ? mb_substr((string) $raw['event_id'], 0, 128) : null;
 
         $validator = Validator::make($raw, $this->rules($source));
@@ -55,17 +57,9 @@ class IngestionService
             return new IngestResult('ignored', $eventId, 'bot_filtered');
         }
 
-        $marketing = $raw['consent']['marketing'] ?? null;
-        if ($marketing === false) {
-            return new IngestResult('ignored', $eventId, 'marketing_consent_denied');
-        }
-        if ($config['consent_mode'] === 'opt_in' && $marketing !== true) {
-            return new IngestResult('ignored', $eventId, 'consent_required');
-        }
-
         $name = trim($raw['event_name']);
-        if (in_array($name, $config['disabled_events'], true)) {
-            return new IngestResult('ignored', $eventId, 'event_disabled');
+        if ($reason = $policy->blocks($name, $raw['event_source_url'] ?? null, $raw['consent'] ?? null)) {
+            return new IngestResult('ignored', $eventId, $reason);
         }
 
         $eventTime = isset($raw['event_time']) ? Carbon::createFromTimestamp((int) $raw['event_time'], config('app.timezone')) : $receivedAt;
@@ -77,7 +71,9 @@ class IngestionService
             $user['client_user_agent'] = mb_substr((string) $request->userAgent(), 0, 1000);
         }
 
-        $custom = SensitiveData::sanitize($raw['custom_data'] ?? []);
+        $user = $policy->user($user);
+
+        $custom = $policy->custom($raw['custom_data'] ?? []);
         if (isset($custom['value'])) {
             $custom['value'] = (float) $custom['value'];
             $custom['currency'] = strtoupper($custom['currency'] ?? $website->currency);
@@ -85,8 +81,8 @@ class IngestionService
 
         $payload = [
             'event_name' => $name,
-            'event_id' => $eventId,
-            'event_source_url' => SensitiveData::cleanUrl($raw['event_source_url'] ?? null),
+            'event_id' => $storedId = $policy->eventId($eventId),
+            'event_source_url' => $policy->url($raw['event_source_url'] ?? null),
             'action_source' => $raw['action_source'] ?? 'website',
             'custom_data' => $custom,
         ];
@@ -98,7 +94,8 @@ class IngestionService
                 'source' => $source,
                 'event_time' => $eventTime,
                 'user_data' => $user,
-                'context' => $this->context($raw['context'] ?? []),
+                ...$this->identities->columns($user, $config['default_phone_country_code']),
+                'context' => $policy->context($raw['context'] ?? []),
                 'consent' => $raw['consent'] ?? null,
                 'payload_hash' => hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE)),
                 'processing_status' => 'stored',
@@ -108,9 +105,12 @@ class IngestionService
             ]);
         } catch (UniqueConstraintViolationException) {
             $existing = TrackingEvent::query()
-                ->where(['website_id' => $website->id, 'event_name' => $name, 'event_id' => $eventId])
+                ->where(['website_id' => $website->id, 'event_name' => $name, 'event_id' => $storedId])
                 ->first();
             $existing?->increment('duplicate_count');
+            if ($existing && $this->complete($existing, $user, $source, $config['default_phone_country_code'])) {
+                $this->logger->event($existing, 'merged', 'A second copy filled in missing identifiers.', ['source' => $source]);
+            }
 
             return new IngestResult('duplicate', $eventId, event: $existing);
         }
@@ -151,6 +151,11 @@ class IngestionService
             'event_id' => ['required', 'string', 'max:128', 'regex:/^[\x21-\x7E]+$/'],
             'event_time' => ['nullable', 'integer', function ($attribute, $value, $fail) {
                 $days = config('tracking.max_event_age_days');
+                if ((int) $value > 100_000_000_000) {
+                    $fail('The event time must be in seconds, not milliseconds.');
+
+                    return;
+                }
                 if ((int) $value < now()->subDays($days)->timestamp || (int) $value > now()->addMinutes(5)->timestamp) {
                     $fail("The event time must be within the last {$days} days and not in the future.");
                 }
@@ -173,17 +178,28 @@ class IngestionService
     }
 
     /**
-     * @param  array<string, mixed>  $context
-     * @return array<string, mixed>
+     * The first copy of an event wins, but the second often knows more about the person.
+     * Until a worker takes the event, blank identifiers are filled in; nothing is overwritten.
+     *
+     * @param  array<string, string>  $user
      */
-    private function context(array $context): array
+    private function complete(TrackingEvent $event, array $user, string $source, ?string $countryCode): bool
     {
-        $allowed = ['utm', 'referrer', 'title', 'language', 'screen', 'client_id', 'session_id', 'rule_id', 'attribution', 'sdk_version'];
-        $clean = SensitiveData::sanitize(array_intersect_key($context, array_flip($allowed)));
-        if (isset($clean['referrer'])) {
-            $clean['referrer'] = SensitiveData::cleanUrl(is_string($clean['referrer']) ? $clean['referrer'] : null);
+        if ($source === 'browser') {
+            // The public endpoint may add browser identifiers, never someone's identity.
+            $user = array_intersect_key($user, array_flip(['fbp', 'fbc', 'ttclid', 'ttp', 'gclid', 'gbraid', 'wbraid', 'sc_click_id', 'sc_cookie1', 'client_ip_address', 'client_user_agent']));
         }
 
-        return array_filter($clean, fn ($v) => $v !== null && $v !== '' && $v !== []);
+        return DB::transaction(function () use ($event, $user, $countryCode) {
+            // Claiming an event updates the same row, so the lock decides who is first.
+            $row = TrackingEvent::query()->lockForUpdate()->find($event->id);
+            $known = $row?->user_data ?? [];
+            if (! $row || ! in_array($row->processing_status, ['stored', 'queued'], true) || ! array_diff_key($user, $known)) {
+                return false;
+            }
+            $merged = $known + $user;
+
+            return $row->update(['user_data' => $merged, ...$this->identities->columns($merged, $countryCode)]);
+        });
     }
 }

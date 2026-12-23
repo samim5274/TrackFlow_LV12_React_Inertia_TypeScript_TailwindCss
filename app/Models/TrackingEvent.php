@@ -21,12 +21,12 @@ class TrackingEvent extends Model
 
     protected $fillable = [
         'website_id', 'event_id', 'event_name', 'event_time', 'event_source_url', 'action_source',
-        'source', 'user_data', 'custom_data', 'context', 'consent', 'payload_hash', 'processing_status',
+        'source', 'user_data', 'user_keys', 'email_index', 'phone_index', 'custom_data', 'context', 'consent', 'payload_hash', 'processing_status',
         'is_test', 'is_conversion', 'duplicate_count', 'received_at', 'validated_at', 'queued_at',
         'processed_at', 'completed_at',
     ];
 
-    protected $hidden = ['user_data', 'payload_hash'];
+    protected $hidden = ['user_data', 'payload_hash', 'email_index', 'phone_index'];
 
     protected $casts = [
         'event_time' => 'datetime',

@@ -27,7 +27,7 @@ class EventController extends Controller
         $websiteId = $request->validate(['website_id' => ['nullable', 'integer']])['website_id'] ?? null;
         $to = $aggregator->today()->toDateString();
         $from = $aggregator->today()->subDays(29)->toDateString();
-        $aggregator->refresh($from, $to);
+        $aggregator->refresh($from, $to, $websiteId ? (int) $websiteId : null);
 
         $rows = DB::table('analytics_daily')->where('platform', '')->whereBetween('date', [$from, $to])
             ->when($websiteId, fn ($q, $id) => $q->where('website_id', $id))
