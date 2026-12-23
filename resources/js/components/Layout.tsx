@@ -10,6 +10,7 @@ const NAV: { heading: string; items: { href: string; label: string; icon: IconNa
     { heading: tr('Monitor'), items: [
         { href: '/', label: tr('Overview'), icon: 'overview' },
         { href: '/analytics', label: tr('Analytics'), icon: 'chart' },
+        { href: '/ad-spend', label: tr('Ad spend'), icon: 'coins' },
         { href: '/events', label: tr('Event manager'), icon: 'bolt' },
         { href: '/logs', label: tr('Event logs'), icon: 'list' },
         { href: '/quality', label: tr('Event quality'), icon: 'check' },

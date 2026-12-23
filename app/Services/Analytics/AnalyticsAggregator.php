@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Maintains analytics_daily. A day is always recomputed from raw rows, so running it
  * twice gives the same result. Rows with platform "" count events; the others count
- * deliveries on that platform.
+ * deliveries on that platform. analytics_revenue holds the day's purchase value.
  */
 class AnalyticsAggregator
 {
@@ -97,7 +97,13 @@ class AnalyticsAggregator
                     sum(case when e.is_conversion = 1 and d.status = 'delivered' then 1 else 0 end) as conversions")
                 ->get();
 
-            DB::transaction(function () use ($website, $date, $events, $deliveries, $startedAt) {
+            $revenue = DB::table('tracking_events')->where('website_id', $website->id)->where('is_test', false)->where('event_name', 'Purchase')
+                ->where('received_at', '>=', $from)->where('received_at', '<', $to)->whereNotNull('custom_data->value')->whereNotNull('custom_data->currency')
+                ->groupBy('custom_data->currency')->select('custom_data->currency as currency')->selectRaw("count(*) as orders, sum(json_extract(custom_data, '$.value')) as amount")->get();
+
+            DB::transaction(function () use ($website, $date, $events, $deliveries, $revenue, $startedAt) {
+                DB::table('analytics_revenue')->where(['website_id' => $website->id, 'date' => $date])->delete();
+                DB::table('analytics_revenue')->insert($revenue->map(fn ($row) => ['website_id' => $website->id, 'date' => $date, 'currency' => $row->currency, 'orders' => $row->orders, 'amount' => round((float) $row->amount, 2)])->all());
                 DB::table('analytics_daily')->where(['website_id' => $website->id, 'date' => $date])->delete();
                 foreach ($events->concat($deliveries)->chunk(500) as $chunk) {
                     DB::table('analytics_daily')->insert($chunk->map(fn ($row) => ['date' => $date, ...(array) $row])->values()->all());

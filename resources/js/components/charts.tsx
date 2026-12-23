@@ -46,7 +46,7 @@ export function LineChart({ data, series, label }: { data: ({ date: string } & R
     }, []);
 
     const value = (i: number, key: string) => Number(data[i][key] ?? 0);
-    const scale = ticks(Math.max(1, ...data.flatMap((_, i) => series.map((s) => value(i, s.key)))));
+    const scale = ticks(Math.ceil(Math.max(1, ...data.flatMap((_, i) => series.map((s) => value(i, s.key))))));
     const top = scale[scale.length - 1];
     const height = 220;
     const pad = { l: 12 + compact(top).length * 7, r: 12, t: 10, b: 26 };

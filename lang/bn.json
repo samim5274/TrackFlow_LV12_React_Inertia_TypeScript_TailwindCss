@@ -110,5 +110,15 @@
     "Snapchat validated a sample event. Nothing was recorded.": "Snapchat একটি নমুনা event যাচাই করেছে। কিছু জমা হয়নি।",
     "Add a pixel with a test event code. TikTok credentials can only be checked by sending a test event.": "Test event code-সহ একটি pixel যোগ করুন। TikTok-এর credential শুধু test event পাঠিয়েই যাচাই করা যায়।",
     "TikTok accepted a test event. Look for it under Test events.": "TikTok একটি test event নিয়েছে। Test events-এর নিচে দেখুন।",
-    "Add an endpoint to this account, then test again.": "এই অ্যাকাউন্টে একটি endpoint যোগ করে আবার পরীক্ষা করুন।"
+    "Add an endpoint to this account, then test again.": "এই অ্যাকাউন্টে একটি endpoint যোগ করে আবার পরীক্ষা করুন।",
+    "The first line must name the columns. Missing: :columns.": "প্রথম লাইনে column-এর নাম থাকতে হবে। নেই: :columns।",
+    "A file may have at most :max lines.": "একটি file-এ সর্বোচ্চ :maxটি লাইন থাকতে পারে।",
+    "Line :line: check the :column.": "লাইন :line: :column দেখুন।",
+    "The file has no lines to import.": "File-এ নেওয়ার মতো কোনো লাইন নেই।",
+    ":date, :platform: one campaign cannot have two currencies.": ":date, :platform: একটি campaign-এ দুই মুদ্রা থাকতে পারে না।",
+    "Ad spend saved.": "খরচ সংরক্ষিত।",
+    "Ad spend imported: :count entries.": ":countটি খরচ নেওয়া হয়েছে।",
+    "Ad spend deleted.": "খরচ মুছে গেছে।",
+    "Exchange rate saved.": "হার সংরক্ষিত।",
+    "Exchange rate deleted.": "হার মুছে গেছে।"
 }

@@ -185,7 +185,7 @@ try {
         return page;
     };
     if (SHOTS) mkdirSync(SHOTS, { recursive: true });
-    const PAGES = ['/', '/analytics', '/events', '/logs', '/quality', '/failed', '/queue', '/websites', `/websites/${sites.shop.id}`, ...['install', 'domains', 'tracking', 'privacy', 'keys', 'settings'].map((t) => `/websites/${sites.clinic.id}#${t}`), '/integrations', '/pixels', '/mappings', '/rules', '/test-events', '/privacy', '/docs', '/settings', '/users', '/account'];
+    const PAGES = ['/', '/analytics', '/ad-spend', '/events', '/logs', '/quality', '/failed', '/queue', '/websites', `/websites/${sites.shop.id}`, ...['install', 'domains', 'tracking', 'privacy', 'keys', 'settings'].map((t) => `/websites/${sites.clinic.id}#${t}`), '/integrations', '/pixels', '/mappings', '/rules', '/test-events', '/privacy', '/docs', '/settings', '/users', '/account'];
     const problems = [];
     // One tab per language and screen size, side by side.
     await step(`${PAGES.length} dashboard pages in 2 languages, 2 themes and 2 screen sizes`, () => Promise.all(['en', 'bn'].flatMap((language) => [['computer', 1280], ['phone', 390]].map(async ([device, width]) => {

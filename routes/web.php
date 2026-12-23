@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccessController;
 use App\Http\Controllers\Dashboard\AccountController;
+use App\Http\Controllers\Dashboard\AdSpendController;
 use App\Http\Controllers\Dashboard\AnalyticsController;
 use App\Http\Controllers\Dashboard\ApiKeyController;
 use App\Http\Controllers\Dashboard\DocsController;
@@ -25,7 +26,7 @@ use App\Http\Controllers\LoginController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('access', [AccessController::class, 'show'])->name('access.show');
-Route::post('language', LanguageController::class)->middleware('throttle:60,1')->name('locale');
+Route::post('language', LanguageController::class)->middleware('throttle:60,1,locale')->name('locale');
 Route::post('access', [AccessController::class, 'store'])->middleware('throttle:access-key')->name('access.store');
 
 // The network and access key are checked first, then the login once an account exists.
@@ -59,11 +60,11 @@ Route::middleware('dashboard')->group(function () {
 
     Route::resource('integrations', IntegrationController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::post('integrations/{integration}/toggle', [IntegrationController::class, 'toggle'])->name('integrations.toggle');
-    Route::post('integrations/{integration}/test', [IntegrationController::class, 'test'])->middleware('throttle:20,1')->name('integrations.test');
+    Route::post('integrations/{integration}/test', [IntegrationController::class, 'test'])->middleware('throttle:20,1,integrations.test')->name('integrations.test');
 
     Route::resource('pixels', PixelController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::post('pixels/{pixel}/toggle', [PixelController::class, 'toggle'])->name('pixels.toggle');
-    Route::post('pixels/{pixel}/test', [PixelController::class, 'test'])->middleware('throttle:20,1')->name('pixels.test');
+    Route::post('pixels/{pixel}/test', [PixelController::class, 'test'])->middleware('throttle:20,1,pixels.test')->name('pixels.test');
 
     Route::controller(EventController::class)->group(function () {
         Route::get('events', 'manager')->name('events.manager');
@@ -78,7 +79,7 @@ Route::middleware('dashboard')->group(function () {
 
     Route::get('test-events', [TestEventController::class, 'index'])->name('test-events.index');
     Route::post('test-events/preview', [TestEventController::class, 'preview'])->name('test-events.preview');
-    Route::post('test-events', [TestEventController::class, 'store'])->middleware('throttle:20,1')->name('test-events.store');
+    Route::post('test-events', [TestEventController::class, 'store'])->middleware('throttle:20,1,test-events.store')->name('test-events.store');
 
     Route::post('mappings/preview', [MappingController::class, 'preview'])->name('mappings.preview');
     Route::resource('mappings', MappingController::class)->only(['index', 'store', 'update', 'destroy']);
@@ -87,11 +88,19 @@ Route::middleware('dashboard')->group(function () {
 
     Route::get('analytics', AnalyticsController::class)->name('analytics');
 
+    Route::controller(AdSpendController::class)->prefix('ad-spend')->name('ad-spend.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::post('import', 'import')->middleware('throttle:30,1,import')->name('import');
+        Route::delete('{spend}', 'destroy')->whereNumber('spend')->name('destroy');
+        Route::post('rates', 'storeRate')->name('rates.store');
+        Route::delete('rates/{rate}', 'destroyRate')->name('rates.destroy');
+    });
     Route::get('quality', QualityController::class)->name('quality');
 
     Route::middleware('can:manage')->controller(PrivacyController::class)->prefix('privacy')->name('privacy.')->group(function () {
         Route::get('/', 'index')->name('index');
-        Route::post('search', 'search')->middleware('throttle:30,1')->name('search');
+        Route::post('search', 'search')->middleware('throttle:30,1,search')->name('search');
         Route::delete('/', 'destroy')->name('destroy');
     });
 
@@ -122,7 +131,7 @@ Route::middleware('dashboard')->group(function () {
         Route::put('settings/access', [SettingsController::class, 'updateAccess'])->name('settings.access');
         Route::post('settings/access-key', [SettingsController::class, 'regenerateKey'])->name('settings.access-key');
         Route::put('settings/alerts', [SettingsController::class, 'updateAlerts'])->name('settings.alerts');
-        Route::post('settings/alerts/test', [SettingsController::class, 'testAlerts'])->middleware('throttle:5,1')->name('settings.alerts.test');
+        Route::post('settings/alerts/test', [SettingsController::class, 'testAlerts'])->middleware('throttle:5,1,settings.alerts.test')->name('settings.alerts.test');
         Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::post('users/{user}/reset', [UserController::class, 'reset'])->name('users.reset');
     });

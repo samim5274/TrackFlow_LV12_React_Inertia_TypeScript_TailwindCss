@@ -57,6 +57,7 @@ return [
     'different' => ':attribute ও :other আলাদা হতে হবে।',
     'current_password' => 'পাসওয়ার্ডটি ঠিক নয়।',
     'file' => ':attribute একটি file হতে হবে।',
+    'extensions' => ':attribute এই ধরনের file হতে হবে: :values।',
     'mimes' => ':attribute এই ধরনের file হতে হবে: :values।',
     'uploaded' => ':attribute upload হয়নি।',
     'attributes' => [
@@ -65,6 +66,6 @@ return [
         'from' => 'শুরুর তারিখ', 'to' => 'শেষ তারিখ', 'website_id' => 'ওয়েবসাইট', 'platform' => 'প্ল্যাটফর্ম', 'event_name' => 'event-এর নাম', 'source_event' => 'উৎস event', 'target_event' => 'যে নামে যাবে',
         'external_id' => 'ID', 'test_event_code' => 'test event code', 'selector' => 'CSS selector', 'value' => 'মান', 'priority' => 'অগ্রাধিকার', 'trigger_type' => 'কখন', 'host' => 'domain',
         'emails' => 'email address', 'emails.*' => 'email address', 'webhook_url' => 'webhook URL', 'ip_allowlist' => 'address-এর তালিকা', 'access_key' => 'access key', 'abilities' => 'অনুমতি', 'expires_at' => 'মেয়াদ শেষ', 'confirm' => 'নিশ্চিতকরণ',
-        'cooldown_hours' => 'সময়', 'failure_rate' => 'ব্যর্থতার হার', 'quiet_hours' => 'সময়', 'api_version' => 'API version',
+        'date' => 'তারিখ', 'amount' => 'খরচ', 'campaign' => 'campaign', 'rate' => 'হার', 'quote' => 'যে মুদ্রায়', 'file' => 'file', 'cooldown_hours' => 'সময়', 'failure_rate' => 'ব্যর্থতার হার', 'quiet_hours' => 'সময়', 'api_version' => 'API version',
     ],
 ];
