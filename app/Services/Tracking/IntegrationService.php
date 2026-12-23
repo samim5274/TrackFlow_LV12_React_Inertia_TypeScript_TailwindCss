@@ -43,7 +43,7 @@ class IntegrationService
             $integration->fill([
                 'name' => $data['name'],
                 'api_version' => $data['api_version'] ?? null,
-                'settings' => array_filter($data['settings'] ?? []) ?: null,
+                'settings' => array_filter([...$data['settings'] ?? [], 'demo' => $integration->isDemo()]) ?: null,
                 'is_active' => $data['is_active'] ?? $integration->is_active,
             ]);
             $changed = array_keys($integration->getDirty());
@@ -60,7 +60,9 @@ class IntegrationService
         $pixel?->setRelation('integration', $integration);
 
         try {
-            $result = $this->registry->for($integration->platform)->testConnection($integration, $pixel);
+            $result = $integration->isDemo()
+                ? new ConnectionResult('warning', 'This is a demo account. Nothing is sent.')
+                : $this->registry->for($integration->platform)->testConnection($integration, $pixel);
         } catch (Throwable $e) {
             report($e);
             $result = new ConnectionResult('failed', SensitiveData::scrub($e->getMessage(), $integration->secretValues()));

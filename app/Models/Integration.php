@@ -48,6 +48,12 @@ class Integration extends Model
         return $this->settings[$key] ?? $default;
     }
 
+    /** Made by trackflow:demo. Nothing is ever sent to it. */
+    public function isDemo(): bool
+    {
+        return (bool) $this->setting('demo');
+    }
+
     public function version(): ?string
     {
         return $this->api_version ?: config("tracking.platforms.{$this->platform}.api_version");

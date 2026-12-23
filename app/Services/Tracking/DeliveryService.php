@@ -48,6 +48,11 @@ class DeliveryService
         }
 
         $integration = $pixel->integration;
+        if ($integration->isDemo()) {
+            $this->skip($delivery, 'This is a demo account. Nothing is sent.');
+
+            return;
+        }
         if (($wait = $this->breaker->remaining($integration)) > 0) {
             // Not an attempt: nothing was sent.
             $this->schedule($delivery, $wait + random_int(1, 30));
