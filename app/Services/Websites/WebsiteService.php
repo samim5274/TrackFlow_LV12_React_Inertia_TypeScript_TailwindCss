@@ -6,13 +6,14 @@ use App\Models\ApiKey;
 use App\Models\BusinessAccount;
 use App\Models\Website;
 use App\Models\WebsiteDomain;
+use App\Services\Analytics\AnalyticsAggregator;
 use App\Services\AuditLogger;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class WebsiteService
 {
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(private readonly AuditLogger $audit, private readonly AnalyticsAggregator $analytics) {}
 
     /** @param array<string, mixed> $data @return array{0:Website, 1:string} The website and its secret, shown once. */
     public function create(array $data): array
@@ -43,7 +44,12 @@ class WebsiteService
             // Settings that were not sent keep their value.
             $website->fill(array_intersect_key($this->attributes($data), $data + ['domain' => true]));
             $changed = array_keys($website->getDirty());
+            $days = $this->analytics->timezone($website->fresh());
             $website->save();
+            if ($this->analytics->timezone($website) !== $days) {
+                // Day boundaries moved, so its reports are recalculated from the raw events.
+                $this->analytics->rebuild($website, $days);
+            }
 
             if (in_array('domain', $changed, true)) {
                 $website->domains()->update(['is_primary' => false]);

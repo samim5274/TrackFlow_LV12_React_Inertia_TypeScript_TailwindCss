@@ -11,6 +11,8 @@ use App\Http\Controllers\Dashboard\FailedEventController;
 use App\Http\Controllers\Dashboard\IntegrationController;
 use App\Http\Controllers\Dashboard\MappingController;
 use App\Http\Controllers\Dashboard\PixelController;
+use App\Http\Controllers\Dashboard\PrivacyController;
+use App\Http\Controllers\Dashboard\QualityController;
 use App\Http\Controllers\Dashboard\QueueController;
 use App\Http\Controllers\Dashboard\RuleController;
 use App\Http\Controllers\Dashboard\SettingsController;
@@ -82,6 +84,14 @@ Route::middleware('dashboard')->group(function () {
     Route::resource('rules', RuleController::class)->only(['index', 'store', 'update', 'destroy']);
 
     Route::get('analytics', AnalyticsController::class)->name('analytics');
+
+    Route::get('quality', QualityController::class)->name('quality');
+
+    Route::middleware('can:manage')->controller(PrivacyController::class)->prefix('privacy')->name('privacy.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('search', 'search')->middleware('throttle:30,1')->name('search');
+        Route::delete('/', 'destroy')->name('destroy');
+    });
 
     Route::get('failed', [FailedEventController::class, 'index'])->name('failed.index');
     Route::post('failed/retry', [FailedEventController::class, 'retry'])->name('failed.retry');

@@ -10,6 +10,7 @@ const NAV: { heading: string; items: { href: string; label: string; icon: IconNa
         { href: '/analytics', label: 'Analytics', icon: 'chart' },
         { href: '/events', label: 'Event manager', icon: 'bolt' },
         { href: '/logs', label: 'Event logs', icon: 'list' },
+        { href: '/quality', label: 'Event quality', icon: 'check' },
         { href: '/failed', label: 'Failed events', icon: 'alert' },
         { href: '/queue', label: 'Queue', icon: 'layers' },
     ] },
@@ -22,6 +23,7 @@ const NAV: { heading: string; items: { href: string; label: string; icon: IconNa
         { href: '/test-events', label: 'Test events', icon: 'flask' },
     ] },
     { heading: 'System', items: [
+        { href: '/privacy', label: 'Personal data', icon: 'lock', need: 'manage' },
         { href: '/docs', label: 'API documentation', icon: 'book' },
         { href: '/settings', label: 'Settings', icon: 'settings', need: 'manage' },
         { href: '/users', label: 'Users', icon: 'users', need: 'own' },

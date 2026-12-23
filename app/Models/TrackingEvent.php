@@ -12,6 +12,9 @@ class TrackingEvent extends Model
 {
     use HasFactory;
 
+    /** Events that report money. */
+    public const VALUE_EVENTS = ['Purchase', 'Subscribe'];
+
     public const PENDING = ['stored', 'queued', 'processing'];
 
     public const STATUSES = ['stored', 'queued', 'processing', 'delivered', 'partial', 'failed', 'processed'];

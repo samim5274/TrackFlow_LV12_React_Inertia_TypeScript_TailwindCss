@@ -46,7 +46,9 @@ class AnalyticsAggregator
         $start = max($from, Carbon::parse($first, 'UTC')->setTimezone($timezone)->toDateString());
         $end = min($to, $this->today($website)->toDateString());
         $live = $this->today($website)->subDay()->toDateString();
-        $known = DB::table('analytics_site_days')->where('website_id', $website->id)->whereBetween('date', [$start, $end])->get()->keyBy(fn ($r) => substr($r->date, 0, 10));
+        $known = DB::table('analytics_site_days')->where('website_id', $website->id)->whereBetween('date', [$from, $end])->get()->keyBy(fn ($r) => substr($r->date, 0, 10));
+        // After a timezone change, an old day may now lie before the first event.
+        $start = min($start, $known->where('is_dirty', true)->keys()->min() ?? $start);
 
         for ($day = Carbon::parse($start); $day->toDateString() <= $end; $day->addDay()) {
             $date = $day->toDateString();
