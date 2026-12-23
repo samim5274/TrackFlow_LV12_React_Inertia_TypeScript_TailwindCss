@@ -47,13 +47,7 @@ Steps inside third-party consoles (Meta, Google, TikTok, Snapchat) were not walk
 
 ## Known limitations described in the manual
 
-- No user accounts or roles; access is by network and one shared key.
-- The website **Timezone** field is stored but not used. Reports use `TRACKFLOW_REPORTING_TIMEZONE`.
-- Rules have no destination, priority or test control in the dashboard.
-- Webhook method, payload structure and timeout are fixed.
-- URL paths and page titles are not cleaned of health information, and the SDK cannot be switched off by URL.
-- No failure alerts, built-in backup, consent banner, currency conversion, ad cost or ROAS reporting, mobile SDK or WordPress plugin.
-- Minimum server resources are not stated because no load test was run.
+This audit describes the first edition. Most of the limits it listed were removed later: see [the changelog](../CHANGELOG.md) and chapter 23 of the guide. Section 22.6 lists what is still missing.
 
 ## Files
 

@@ -55,3 +55,7 @@ Events are unique by website, name and ID. The first copy is processed; later on
 `202` processed (`status`: `accepted`, `duplicate`, `ignored` with `reason`) · `400` invalid JSON · `401`/`403` key, permission or domain · `404` unknown · `413` too large · `422` validation, see `errors` · `429` rate limited, see `Retry-After`.
 
 `202` means stored, not delivered. Read delivery results from `GET /api/v1/events/{event_id}`.
+
+## Health
+
+`GET /api/v1/health` with `Authorization: Bearer TOKEN` for uptime monitors. It answers 404 until `TRACKFLOW_HEALTH_TOKEN` is set, 200 when the database, cache, queue worker, scheduler and backlog are fine, and 503 when one is not. The body names the failing part and nothing else.

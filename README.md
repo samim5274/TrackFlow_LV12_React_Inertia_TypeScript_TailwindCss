@@ -6,10 +6,10 @@ TrackFlow একটি self-hosted server-side event tracking প্ল্যা
 
 **এই নির্দেশিকা কার জন্য:** যিনি programmer নন, তিনিও যেন ধাপে ধাপে TrackFlow বসাতে, চালাতে ও সমস্যা সমাধান করতে পারেন। একই নির্দেশিকার PDF: [TrackFlow_User_Guide_BN.pdf](TrackFlow_User_Guide_BN.pdf)। ইংরেজি প্রযুক্তিগত নথির সূচি: [docs/OVERVIEW.md](docs/OVERVIEW.md)।
 
-**লেখার নিয়ম:** Dashboard-এর button ও ঘরের নাম **মোটা অক্ষরে** হুবহু ইংরেজিতে লেখা। `track.example.com`, `shop.example.com`, `YOUR_SECRET_KEY`, `PUBLIC_SITE_ID` ও `203.0.113.7` নমুনা; নিজের মান বসান। ছবিগুলোর তথ্য নমুনা।
+**লেখার নিয়ম:** Dashboard-এর button ও ঘরের নাম **মোটা অক্ষরে** হুবহু ইংরেজিতে লেখা (বাংলা dashboard-এও ক্রম একই)। `track.example.com`, `shop.example.com`, `YOUR_SECRET_KEY`, `PUBLIC_SITE_ID` ও `203.0.113.7` নমুনা; নিজের মান বসান। ছবিগুলোর তথ্য নমুনা।
 
 > [!WARNING]
-> শুরু করার আগে তিনটি কথা মনে রাখুন। (1) TrackFlow-তে login নেই, তাই [Security Settings](#ch-14) ঠিক করা জরুরি। (2) Meta, Google, TikTok ও Snapchat-এ সফল live delivery এখনো যাচাই হয়নি; [1.7](#s-1-7) দেখুন। (3) হাসপাতাল বা স্বাস্থ্যসেবার website হলে আগে [অধ্যায় 15](#ch-15) পড়ুন।
+> শুরু করার আগে তিনটি কথা মনে রাখুন। (1) Owner account না বানানো পর্যন্ত TrackFlow-তে login লাগে না; আগে [23.1](#s-23-1) ও [Security Settings](#ch-14) দেখুন। (2) Meta, Google, TikTok ও Snapchat-এ সফল live delivery এখনো যাচাই হয়নি; [1.7](#s-1-7) দেখুন। (3) হাসপাতাল বা স্বাস্থ্যসেবার website হলে আগে [অধ্যায় 15](#ch-15) পড়ুন।
 
 <a id="toc"></a>
 
@@ -216,6 +216,25 @@ TrackFlow একটি self-hosted server-side event tracking প্ল্যা
   - [22.4 দ্রুত setup-এর তালিকা](#s-22-4)
   - [22.5 Production-এর আগে শেষ তালিকা](#s-22-5)
   - [22.6 যেসব সুবিধা বর্তমানে নেই](#s-22-6)
+- **[অধ্যায় 23 — Login, গোপনীয়তা ও নতুন সুবিধা](#ch-23)**
+  - [23.1 Login চালু করা](#s-23-1)
+  - [23.2 হাসপাতালের জন্য Healthcare privacy mode](#s-23-2)
+  - [23.3 যেসব পেজ কখনো track হবে না](#s-23-3)
+  - [23.4 Consent banner](#s-23-4)
+  - [23.5 একজন ব্যক্তির তথ্য খোঁজা ও মোছা](#s-23-5)
+  - [23.6 সতর্কবার্তা (Alerts)](#s-23-6)
+  - [23.7 স্বয়ংক্রিয় encrypted backup](#s-23-7)
+  - [23.8 trackflow:doctor দিয়ে পরীক্ষা](#s-23-8)
+  - [23.9 বাংলা dashboard](#s-23-9)
+  - [23.10 বিজ্ঞাপনের খরচ ও ROAS](#s-23-10)
+  - [23.11 Event quality](#s-23-11)
+  - [23.12 Rule-এর নতুন নিয়ন্ত্রণ](#s-23-12)
+  - [23.13 Webhook ও pixel-এর নতুন setting](#s-23-13)
+  - [23.14 প্রতি website-এর নিজের timezone](#s-23-14)
+  - [23.15 WordPress ও WooCommerce plugin](#s-23-15)
+  - [23.16 Mobile app](#s-23-16)
+  - [23.17 Version upgrade](#s-23-17)
+  - [23.18 এই server কত event নিতে পারে](#s-23-18)
 
 ---
 
@@ -293,7 +312,7 @@ Website (tracker.js)  ── POST /api/v1/collect ──┐
 
 যে website-এর HTML-এর `<head>` অংশে একটি `<script>` বসানো যায়, সেটিই ব্যবহার করতে পারবে: সাধারণ HTML, WordPress, Laravel, React, Vue ইত্যাদি। Script বসানো না গেলে আপনার server থেকে API ব্যবহার করুন ([অধ্যায় 19](#ch-19))।
 
-Mobile app-এর জন্য আলাদা SDK **নেই**। App-এর backend থেকে API-তে event পাঠানো যায়, তবে TikTok শুধু website event নেয় এবং Snapchat-এর app event সমর্থিত নয়।
+Mobile app-এর জন্য আলাদা SDK **নেই**। App-এর backend থেকে API-তে event পাঠানো যায় ([23.16](#s-23-16)), তবে TikTok শুধু website event নেয় এবং Snapchat-এর app event সমর্থিত নয়।
 
 <a id="s-1-7"></a>
 
@@ -593,6 +612,9 @@ php artisan serve --host=0.0.0.0 --port=8000
 
 ### 3.5 Production: ফাইল ও configuration
 
+> [!NOTE]
+> Project-এর `deploy/` folder-এ nginx, PHP-FPM, Supervisor, cron, logrotate ও `.env`-এর তৈরি নমুনা এবং একটি deploy script আছে। নিচের ধাপগুলো হাতে করার জন্য। শেষে `php artisan trackflow:doctor --production` চালান ([23.8](#s-23-8))।
+
 **1. `.env` ঠিক করুন:**
 
 ```dotenv
@@ -767,14 +789,16 @@ REDIS_PORT=6379
 
 ### 4.1 মেনুর গঠন
 
-Dashboard-এর লেখা ইংরেজিতে। বাঁ পাশের মেনু তিন ভাগে বিভক্ত। মোবাইলে ওপরের মেনু icon চাপলে এটি খোলে।
+Dashboard ইংরেজি ও বাংলা দুই ভাষায় চলে ([23.9](#s-23-9))। বাঁ পাশের মেনু তিন ভাগে বিভক্ত। মোবাইলে ওপরের মেনু icon চাপলে এটি খোলে।
 
 | ভাগ | মেনু | ঠিকানা | কাজ |
 |---|---|---|---|
 | Monitor | **Overview** | `/` | এক নজরে সারসংক্ষেপ |
 | Monitor | **Analytics** | `/analytics` | বিস্তারিত পরিসংখ্যান |
+| Monitor | **Ad spend** | `/ad-spend` | বিজ্ঞাপনের খরচ ও ROAS |
 | Monitor | **Event manager** | `/events` | কোন website কী event পাঠায়; চালু বা বন্ধ |
 | Monitor | **Event logs** | `/logs` | প্রতিটি event-এর বিস্তারিত |
+| Monitor | **Event quality** | `/quality` | Event কতটা সম্পূর্ণ |
 | Monitor | **Failed events** | `/failed` | ব্যর্থ delivery ও Retry |
 | Monitor | **Queue** | `/queue` | Worker ও Scheduler-এর অবস্থা |
 | Configure | **Websites** | `/websites` | Website, domain, key, setting |
@@ -783,6 +807,8 @@ Dashboard-এর লেখা ইংরেজিতে। বাঁ পাশে
 | Configure | **Event mapping** | `/mappings` | Event-এর নাম বদল, শর্ত, parameter |
 | Configure | **Tracking rules** | `/rules` | Code ছাড়া tracking |
 | Configure | **Test events** | `/test-events` | পরীক্ষামূলক event |
+| System | **Personal data** | `/privacy` | একজনের তথ্য খোঁজা ও মোছা |
+| System | **Users** | `/users` | কে login করতে পারবে (owner) |
 | System | **API documentation** | `/docs` | আপনার URL ও site ID বসানো API নির্দেশিকা |
 | System | **Settings** | `/settings` | Dashboard access, system তথ্য, audit log |
 
@@ -930,7 +956,8 @@ Overview-এর সংখ্যার সঙ্গে **Conversions** chart ও 
 |---|---|
 | **Dashboard access** | কে dashboard খুলতে পারবে ([অধ্যায় 14](#ch-14)) |
 | **System** | Environment, PHP, Laravel, Queue, Cache ইত্যাদির বর্তমান মান। শুধু দেখার জন্য; বদলাতে হয় `.env`-এ |
-| **Audit log** | কে নয়, বরং **কোন ঠিকানা থেকে** কখন কী বদলানো হয়েছে। User account নেই বলে নাম থাকে না। Server-এর command থেকে হলে `console` লেখা থাকে |
+| **Audit log** | কে (login চালু থাকলে নামসহ), কোন ঠিকানা থেকে, কখন কী বদলেছেন। Server-এর command থেকে হলে `console` লেখা থাকে |
+| **Alerts**, **Backups** | সতর্কবার্তা ও backup-এর অবস্থা ([23.6](#s-23-6), [23.7](#s-23-7)) |
 
 ![Settings পেজ](docs/images/settings.png)
 
@@ -1134,7 +1161,7 @@ add_action('wp_head', function () {
 });
 ```
 
-Cache plugin থাকলে cache মুছুন। TrackFlow-এর নিজস্ব WordPress plugin **নেই**।
+Cache plugin থাকলে cache মুছুন। TrackFlow-এর নিজস্ব plugin-ও আছে, যা WooCommerce-এর বিক্রি server থেকে পাঠায়: [23.15](#s-23-15)।
 
 <a id="s-6-4"></a>
 
@@ -1505,7 +1532,7 @@ Official: <https://developers.snap.com/api/marketing-api/Conversions-API>
 | **Custom headers** (ঐচ্ছিক) | Integration | প্রতি লাইনে একটি `Name: value`, যেমন `Authorization: Bearer ...` |
 | **Endpoint URL** | Pixel | Public `https` ঠিকানা |
 
-**যা বদলানো যায় না:** method সবসময় `POST`, payload-এর গঠন নির্দিষ্ট (JSON), timeout 15 সেকেন্ড। এগুলোর জন্য dashboard-এ কোনো setting নেই। Event-এর নাম ও `custom_data`-র parameter mapping দিয়ে বদলানো যায়।
+Method, timeout ও payload-এর গঠন pixel-এর form-এ বদলানো যায় ([23.13](#s-23-13))। কিছু না বদলালে `POST`, 15 সেকেন্ড ও নিচের গঠন চলে। Event-এর নাম ও `custom_data`-র parameter mapping দিয়েও বদলানো যায়।
 
 ```json
 {
@@ -1870,12 +1897,7 @@ Website-এর code না বদলে dashboard থেকে "কেউ এই
 
 ![Add rule](docs/images/rule.png)
 
-**যা নেই:**
-
-- Rule-এ destination বাছাই নেই। Event সব যুক্ত pixel-এ যায়; নিয়ন্ত্রণ করতে Event mapping ব্যবহার করুন।
-- Priority বদলানোর ঘর নেই। একাধিক rule মিললে **সবগুলোই** চলে।
-- "Test rule" button নেই। 10.7-এর পদ্ধতিতে পরীক্ষা করুন।
-- একটি rule-এ একাধিক URL শর্ত দেওয়া যায় না।
+Destination বাছাই, priority, একাধিক URL শর্ত ও নিজের website-এ preview: [23.12](#s-23-12)। কিছু না বদলালে event সব যুক্ত pixel-এ যায় এবং একাধিক rule মিললে সবগুলোই চলে।
 
 <a id="s-10-3"></a>
 
@@ -2217,7 +2239,7 @@ fbq('track', 'Lead', {}, { eventID: id });
 - দিনের শুরু-শেষ `TRACKFLOW_REPORTING_TIMEZONE` অনুযায়ী। বাংলাদেশের জন্য তথ্য জমা শুরুর **আগেই** `Asia/Dhaka` দিন; পরে বদলালে পুরোনো দিনের হিসাব নতুন করে হয় না।
 - Meta বা Google-এর সংখ্যার সঙ্গে হুবহু মিলবে না, কারণ তারা শুধু বিজ্ঞাপনের সঙ্গে সম্পর্কিত event নিজেদের নিয়মে গণনা করে।
 
-বিজ্ঞাপনের খরচ, ROAS বা আয়ের report TrackFlow-তে **নেই**।
+বিজ্ঞাপনের খরচ ও ROAS আলাদা পেজে: [23.10](#s-23-10)।
 
 ---
 
@@ -2229,7 +2251,7 @@ fbq('track', 'Lead', {}, { eventID: id });
 
 ### 14.1 মূল কথা
 
-TrackFlow-তে username-password বা login **নেই**। যে dashboard খুলতে পারে, সে সবকিছু দেখতে, বদলাতে ও মুছতে পারে। তাই access mode-ই আপনার প্রধান তালা।
+TrackFlow-তে দুই স্তরের তালা: আগে network ও access key (এই অধ্যায়), তারপর login ([23.1](#s-23-1))। Owner account না বানানো পর্যন্ত login লাগে না; তখন যে dashboard খুলতে পারে, সে সবকিছু দেখতে, বদলাতে ও মুছতে পারে। তাই **সবার আগে owner account বানান**।
 
 | Mode | কে খুলতে পারে | কখন |
 |---|---|---|
@@ -2237,7 +2259,7 @@ TrackFlow-তে username-password বা login **নেই**। যে dashboar
 | **IP allowlist** | শুধু তালিকার IP | Internet-এর server; **প্রস্তাবিত** |
 | **Public** | যে কেউ | শুধু access key-সহ; নইলে নয় |
 
-**Combined Security:** যেকোনো mode-এর সঙ্গে **Require an access key** চালু করা যায়। তখন অনুমোদিত network **এবং** সঠিক key দুটিই লাগে। Internet-এর server-এ **IP allowlist + access key** সবচেয়ে নিরাপদ।
+**Combined Security:** যেকোনো mode-এর সঙ্গে **Require an access key** চালু করা যায়। তখন অনুমোদিত network **এবং** সঠিক key দুটিই লাগে। Internet-এর server-এ **IP allowlist + login + দুই ধাপের code** সবচেয়ে নিরাপদ।
 
 <a id="s-14-2"></a>
 
@@ -2394,11 +2416,12 @@ Hash করা email দিয়ে প্ল্যাটফর্ম ব্য
 
 | নিজে থেকে সরায় বা আড়াল করে | **সরায় না** |
 |---|---|
-| `password`, `cvv`, `card_number`, `pin`, `otp`, `access_token`, `national_id`, `passport` ধরনের **নামের** key (`nid` নামের key ধরা পড়ে **না**) | রোগের নাম, ডাক্তারের নাম, বিভাগ |
+| `password`, `cvv`, `card_number`, `pin`, `otp`, `access_token`, `national_id`, `passport` ধরনের **নামের** key | অন্য নামের field-এ লেখা রোগ, ডাক্তার বা বিভাগের নাম |
+| `nid`, `patient`, `disease`, `diagnosis`, `doctor`, `prescription`, `medical_record`, `blood_group` থাকা key, URL parameter-সহ | মানুষের নাম, যদি key-এর নাম সাধারণ হয় |
 | বৈধ card নম্বরের মতো সংখ্যা | URL-এর path, যেমন `/departments/oncology` |
-| `custom_data`, URL query ও পেজের শিরোনামে থাকা email ঠিকানা | `patient_id`, `disease`, `doctor`-এর মতো query parameter |
-| URL-এ `name`, `phone`, `email`, `mobile`, `address`, `token`, `code` ইত্যাদি **নামের** parameter-এর মান | `custom_data`-তে লেখা ফোন নম্বর বা নাম |
-| Form-এর ঘরে লেখা তথ্য (SDK কখনো পড়ে না) | পেজের শিরোনাম (`title`) ও referrer; এগুলো database-এ থাকে |
+| `custom_data`, URL query ও পেজের শিরোনামে থাকা email ও ফোন নম্বর | পেজের শিরোনাম (`title`) ও referrer; এগুলো database-এ থাকে |
+| URL-এ `name`, `phone`, `email`, `mobile`, `address`, `token`, `code` ইত্যাদি **নামের** parameter-এর মান | |
+| Form-এর ঘরে লেখা তথ্য (SDK কখনো পড়ে না) | |
 
 `custom_data` ও `event_source_url` pixel-এ পাঠানো হয়। Referrer TikTok-এ যায়, আর `context` (শিরোনাম, referrer ইত্যাদি) webhook-এ যায়।
 
@@ -2409,7 +2432,10 @@ Hash করা email দিয়ে প্ল্যাটফর্ম ব্য
 
 ### 15.5 হাসপাতালের জন্য প্রস্তাবিত নিরাপদ নীতি
 
-1. **Snippet শুধু সাধারণ পেজে বসান:** home, about, সাধারণ যোগাযোগ, career। রোগ বা বিভাগভিত্তিক পেজ, appointment ফর্ম, patient portal, report download ও payment পেজে বসাবেন না। TrackFlow-এ URL ধরে SDK বন্ধ রাখার setting **নেই**, তাই snippet না বসানোই নির্ভরযোগ্য উপায়।
+> [!NOTE]
+> সবচেয়ে সহজ ও নিরাপদ উপায়: **Healthcare privacy mode** চালু করুন ([23.2](#s-23-2))। নিচের অনেক ধাপ তখন নিজে থেকেই কার্যকর হয়।
+
+1. **Snippet শুধু সাধারণ পেজে বসান:** home, about, সাধারণ যোগাযোগ, career। রোগ বা বিভাগভিত্তিক পেজ, appointment ফর্ম, patient portal, report download ও payment পেজে বসাবেন না। একই snippet সব পেজে থাকলে এসব URL **Pages that are never tracked**-এ দিন ([23.3](#s-23-3)); তবু snippet না বসানোই সবচেয়ে নির্ভরযোগ্য।
 2. **Tracking tab:**
 
 | Setting | প্রস্তাবিত |
@@ -2424,11 +2450,11 @@ Hash করা email দিয়ে প্ল্যাটফর্ম ব্য
 5. **মেয়াদ কমান:** **Settings** tab-এ **Identities, days** 1 থেকে 7, **Events, days** 30 বা প্রয়োজন অনুযায়ী।
 6. **দ্বিতীয় স্তর:** সংবেদনশীল URL প্ল্যাটফর্মে যাওয়া আটকাতে [9.6](#s-9-6)-এর উদাহরণ 6-এর mapping ব্যবহার করুন। মনে রাখুন, তখনও event TrackFlow-এর database-এ থাকে।
 7. **চালুর আগে:** একটি event-এর **Request payload** খুলে দেখুন আসলে কী যাচ্ছে।
-8. **Dashboard:** **IP allowlist** ও access key দুটিই চালু রাখুন।
+8. **Dashboard:** **IP allowlist**, login ও দুই ধাপের code চালু রাখুন।
 9. আইনজীবী বা privacy দায়িত্বপ্রাপ্ত ব্যক্তির লিখিত অনুমোদন নিন এবং প্রতিটি প্ল্যাটফর্মের স্বাস্থ্যতথ্য নীতি পড়ুন।
 
 > [!NOTE]
-> Browser event-এ visitor-এর IP ও user agent সবসময় সংগ্রহ হয় এবং Meta, TikTok, Snapchat ও webhook-এ পাঠানো হয়। এটি বন্ধ করার setting নেই। এটি গ্রহণযোগ্য না হলে সেই website-এ বিজ্ঞাপন pixel যুক্ত করবেন না।
+> Browser event-এ visitor-এর IP ও user agent সবসময় সংগ্রহ হয় এবং Meta, TikTok, Snapchat ও webhook-এ পাঠানো হয়। প্রতিটি pixel-এ পাঠানো বন্ধ করা যায়, তবে তখন Meta, TikTok ও Snapchat event নাও নিতে পারে ([23.2](#s-23-2))। এটি গ্রহণযোগ্য না হলে সেই website-এ বিজ্ঞাপন pixel যুক্ত করবেন না।
 
 <a id="s-15-6"></a>
 
@@ -2440,7 +2466,7 @@ Hash করা email দিয়ে প্ল্যাটফর্ম ব্য
 | **Opt-out** | Visitor না বলা পর্যন্ত পাঠায় |
 | **Opt-in** | Visitor রাজি হওয়ার আগে কিছু পাঠায় না, cookie-ও রাখে না |
 
-TrackFlow-এর নিজস্ব consent banner **নেই**। আপনার banner থেকে ডাকতে হবে:
+TrackFlow-এর নিজস্ব banner চালু করা যায় ([23.4](#s-23-4))। নিজের banner থাকলে সেখান থেকে ডাকুন:
 
 ```html
 <button onclick="TrackFlow.consent('granted')">আমি রাজি</button>
@@ -2460,7 +2486,7 @@ Opt-in mode-এ সম্মতির আগের সর্বোচ্চ 50�
 | প্রক্রিয়ার log | 30 দিন | **Logs, days** |
 | Audit log | 365 দিন | `.env`: `TRACKING_AUDIT_RETENTION_DAYS` |
 
-প্রতি রাতে 03:10 (UTC)-এ মেয়াদ পেরোনো তথ্য মুছে যায়; Scheduler চালু থাকতে হবে। প্ল্যাটফর্মে ইতিমধ্যে পাঠানো তথ্য এতে মোছে না; সেজন্য প্ল্যাটফর্মের নিজস্ব ব্যবস্থা ব্যবহার করতে হবে। নির্দিষ্ট ব্যক্তির সব তথ্য email দিয়ে খুঁজে মোছার সুবিধাও নেই; একটি event **Event logs** থেকে **Delete** করা যায়।
+প্রতি রাতে 03:10-এ (`TRACKFLOW_REPORTING_TIMEZONE` অনুযায়ী) মেয়াদ পেরোনো তথ্য মুছে যায়; Scheduler চালু থাকতে হবে। প্ল্যাটফর্মে ইতিমধ্যে পাঠানো তথ্য এতে মোছে না; সেজন্য প্ল্যাটফর্মের নিজস্ব ব্যবস্থা ব্যবহার করতে হবে। নির্দিষ্ট ব্যক্তির সব তথ্য email বা ফোন দিয়ে খুঁজে মোছা যায়: [23.5](#s-23-5)।
 
 ---
 
@@ -2603,6 +2629,14 @@ php artisan queue:restart     # দুই ক্ষেত্রেই, তার
 | `TRACKFLOW_REPORTING_TIMEZONE` | `UTC` | Analytics-এর দিন। বাংলাদেশে `Asia/Dhaka`; তথ্য জমার আগেই দিন |
 | `TRACKFLOW_DASHBOARD_MODE` | খালি | `public`, `lan` বা `allowlist`; lockout উদ্ধারের জন্য |
 | `TRACKFLOW_TRUSTED_PROXIES` | খালি | Proxy-র IP, কমা দিয়ে |
+| `TRACKFLOW_HEALTH_TOKEN` | খালি | দিলে `GET /api/v1/health` চালু হয় |
+| `TRACKFLOW_BACKLOG_MINUTES` | `15` | Event এত মিনিট অপেক্ষা করলে সমস্যা ধরা হয় |
+| `TRACKFLOW_BACKUP_KEY` | খালি | দিলে প্রতি রাতে encrypted backup হয় |
+| `TRACKFLOW_BACKUP_PATH` | `storage/app/private/backups` | Backup-এর folder |
+| `TRACKFLOW_BACKUP_DAYS` | `14` | Backup কত দিন থাকবে |
+| `TRACKFLOW_MYSQLDUMP` | `mysqldump` | অন্য জায়গায় থাকলে পুরো path |
+| `TRACKFLOW_INDEX_KEY` | `APP_KEY` থেকে | Email/ফোন খোঁজার key; বদলালে `trackflow:index-identities --all` |
+| `TRACKING_BLOCKED_KEYS` | `nid,patient,disease,...` | যেসব field কখনো জমা হয় না |
 | `TRACKING_MAX_PAYLOAD_KB` | `64` | এক request-এর সর্বোচ্চ আকার |
 | `TRACKING_MAX_BATCH` | `20` | এক request-এ সর্বোচ্চ event |
 | `TRACKING_RATE_BROWSER_PER_IP` | `120` | মিনিটে প্রতি visitor IP |
@@ -2702,7 +2736,7 @@ Website-এর **Settings** tab-এ আলাদা মেয়াদ দেও
 | `MEMCACHED_HOST`, `MEMCACHED_PORT`, `MEMCACHED_USERNAME`, `MEMCACHED_PASSWORD`, `MEMCACHED_PERSISTENT_ID` | `127.0.0.1`, `11211`, খালি | Memcached cache |
 | `DB_FOREIGN_KEYS`, `DB_SSLMODE`, `DB_ENCRYPT`, `DB_TRUST_SERVER_CERTIFICATE` | `true`, `prefer`, `yes`, `false` | SQLite, PostgreSQL ও SQL Server; TrackFlow MySQL-এ পরীক্ষিত |
 | `FILESYSTEM_DISK`, `BROADCAST_CONNECTION` | `local`, `log` | ফাইল রাখা ও live broadcast |
-| `AUTH_GUARD`, `AUTH_MODEL`, `AUTH_PASSWORD_BROKER`, `AUTH_PASSWORD_RESET_TOKEN_TABLE`, `AUTH_PASSWORD_TIMEOUT` | Laravel-এর মান | User login; TrackFlow-তে login নেই |
+| `AUTH_GUARD`, `AUTH_MODEL`, `AUTH_PASSWORD_BROKER`, `AUTH_PASSWORD_RESET_TOKEN_TABLE`, `AUTH_PASSWORD_TIMEOUT` | Laravel-এর মান | Login-এর ভেতরের setting; বদলাবেন না |
 | `SANCTUM_STATEFUL_DOMAINS`, `SANCTUM_TOKEN_PREFIX` | Laravel-এর মান | Sanctum token; TrackFlow নিজস্ব API key ব্যবহার করে |
 | `POSTMARK_API_KEY`, `POSTMARK_MESSAGE_STREAM_ID`, `RESEND_API_KEY` | খালি | Email সেবা |
 | `SLACK_BOT_USER_OAUTH_TOKEN`, `SLACK_BOT_USER_DEFAULT_CHANNEL` | খালি | Slack বার্তা |
@@ -2754,9 +2788,13 @@ Website-এর **Settings** tab-এ আলাদা মেয়াদ দেও
 | `api_keys` | API key-এর hash |
 | `dashboard_access_settings` | Access mode ও access key-এর hash |
 | `audit_logs` | পরিবর্তনের ইতিহাস |
-| `analytics_daily`, `analytics_days` | দৈনিক যোগফল |
+| `analytics_daily` | দৈনিক যোগফল |
+| `analytics_site_days`, `analytics_revenue` | প্রতি website-এর দৈনিক হিসাবের অবস্থা ও বিক্রির পরিমাণ |
+| `ad_spend`, `exchange_rates` | বিজ্ঞাপনের খরচ ও মুদ্রার হার |
+| `users` | Dashboard-এর account; 2FA secret encrypted |
+| `app_settings`, `alert_states` | সতর্কবার্তা ও backup-এর setting ও অবস্থা |
 
-বাকি table (`jobs`, `failed_jobs`, `job_batches`, `cache`, `cache_locks`, `sessions`, `migrations`, `users`, `password_reset_tokens`, `personal_access_tokens`) Laravel-এর। TrackFlow-তে login নেই বলে শেষের তিনটি ব্যবহৃত হয় না।
+বাকি table (`jobs`, `failed_jobs`, `job_batches`, `cache`, `cache_locks`, `sessions`, `migrations`, `password_reset_tokens`, `personal_access_tokens`) Laravel-এর। শেষের দুটি ও পুরোনো `analytics_days` ব্যবহৃত হয় না।
 
 <a id="s-18-2"></a>
 
@@ -2790,7 +2828,7 @@ business_accounts ─< websites ─< website_domains
 
 ### 18.4 Backup
 
-TrackFlow-তে স্বয়ংক্রিয় backup বা backup button **নেই**। MySQL-এর নিজস্ব সরঞ্জাম ব্যবহার করুন:
+প্রতি রাতের স্বয়ংক্রিয় encrypted backup চালু করুন: [23.7](#s-23-7)। হাতে একটি নিতে MySQL-এর নিজস্ব সরঞ্জাম:
 
 ```bash
 mkdir -p ~/trackflow-backups && chmod 700 ~/trackflow-backups
@@ -2836,7 +2874,7 @@ Event, পরিচয় ও প্রক্রিয়ার log নিজে
 php artisan trackflow:prune
 ```
 
-`storage/logs/laravel.log` ফাইলটি নিজে ছোট হয় না। `.env`-এ `LOG_STACK=daily` দিলে প্রতিদিন আলাদা ফাইল হয় এবং পুরোনোগুলো (default 14 দিন) মোছে।
+`storage/logs/laravel.log` ফাইলটি নিজে ছোট হয় না। `.env`-এ `LOG_STACK=json` (বা `daily`) দিলে প্রতিদিন আলাদা ফাইল হয় এবং পুরোনোগুলো (default 14 দিন) মোছে।
 
 <a id="s-18-7"></a>
 
@@ -3401,7 +3439,10 @@ TrackFlow ব্যর্থতায় email বা SMS পাঠায় **�
 | TrackFlow-এর setting দেখা | `php artisan config:show tracking` |
 | Frontend ও SDK build | `npm run build` |
 | Migration-এর অবস্থা | `php artisan migrate:status` |
-| Automated test | `php artisan test` |
+| Automated test | `php artisan test`, `npm run test:sdk`, `npm run test:e2e` |
+| Production-এর প্রস্তুতি পরীক্ষা | `php artisan trackflow:doctor --production` |
+| Encrypted backup | `php artisan trackflow:backup` |
+| Account | `php artisan trackflow:user` |
 
 `php artisan test` memory-র SQLite ব্যবহার করে এবং বাইরের কোনো প্ল্যাটফর্মে কিছু পাঠায় না। এটি development-এ চালান; আগে `php artisan config:clear` দিন, যাতে cache করা configuration-এর কারণে আসল database ব্যবহৃত না হয়।
 
@@ -3413,7 +3454,7 @@ TrackFlow ব্যর্থতায় email বা SMS পাঠায় **�
 |---|---|
 | Dashboard (development) | `http://127.0.0.1:8000` |
 | SDK | `/tracker.js` |
-| Health check | `/up` |
+| Health check | `/up`, বিস্তারিত: `/api/v1/health` ([23.6](#s-23-6)) |
 | Configuration | `.env`, `config/tracking.php` |
 | Error log | `storage/logs/laravel.log` |
 | SDK-এর source | `resources/sdk/tracker.js` |
@@ -3444,7 +3485,8 @@ TrackFlow ব্যর্থতায় email বা SMS পাঠায় **�
 - [ ] nginx-এর `root` = `public`
 - [ ] `public/hot` নেই
 - [ ] Supervisor ও cron চালু; **Queue** পেজে দুটিই **Running**
-- [ ] **IP allowlist** ও access key চালু
+- [ ] Owner account, দুই ধাপের login ও **IP allowlist** চালু
+- [ ] `php artisan trackflow:doctor`-এ কোনো FAIL নেই
 - [ ] বাইরের network থেকে dashboard `403`, কিন্তু `/tracker.js` `200`
 - [ ] Proxy থাকলে `TRACKFLOW_TRUSTED_PROXIES`
 - [ ] স্বয়ংক্রিয় backup ও আলাদা জায়গায় `APP_KEY`
@@ -3458,15 +3500,227 @@ TrackFlow ব্যর্থতায় email বা SMS পাঠায় **�
 
 | প্রত্যাশিত সুবিধা | বাস্তবতা |
 |---|---|
-| User account, login, role | নেই; access mode ও একটি shared access key |
-| বাংলা dashboard | নেই; dashboard ইংরেজিতে |
-| ব্যর্থতার email/SMS সতর্কবার্তা | নেই |
-| Dashboard থেকে backup | নেই |
-| Rule-এ destination, priority বা test button | নেই |
-| URL ধরে SDK বন্ধ রাখা | নেই; সেই পেজে snippet বসাবেন না |
-| Webhook-এর method, timeout বা payload-এর গঠন বদল | নেই |
-| Website-এর timezone অনুযায়ী analytics | নেই; সবার জন্য এক timezone |
-| মুদ্রা রূপান্তর, বিজ্ঞাপনের খরচ, ROAS | নেই |
-| Consent banner | নেই; নিজেরটি থেকে SDK ডাকুন |
-| Mobile SDK, WordPress plugin | নেই |
-| ব্যক্তি ধরে তথ্য খোঁজা বা মোছা | নেই |
+| SMS সতর্কবার্তা | নেই; email ও webhook আছে |
+| প্ল্যাটফর্ম থেকে নিজে নিজে খরচ আনা | নেই; হাতে বা CSV দিয়ে দিন |
+| প্রতি campaign-এর ROAS | নেই; website-এর মোট হিসাব আছে |
+| Mobile SDK | নেই; [23.16](#s-23-16) |
+| Shopify app | নেই; snippet ও server API ব্যবহার করুন |
+| Refund পাঠানো | নেই |
+| Email দিয়ে password ফেরত | নেই; owner বা server-এর command |
+
+নতুন সুবিধাগুলো [অধ্যায় 23](#ch-23)-এ।
+
+---
+
+<a id="ch-23"></a>
+
+## অধ্যায় 23 — Login, গোপনীয়তা ও নতুন সুবিধা
+
+এই অধ্যায়ের সুবিধাগুলো শুরুতে বন্ধ থাকে বা কিছু বদলায় না, যতক্ষণ আপনি চালু না করেন। আগের snippet, API ও SDK আগের মতোই চলে।
+
+<a id="s-23-1"></a>
+
+### 23.1 Login চালু করা
+
+প্রথম owner শুধু server-এর command থেকে বানানো যায়, যাতে খোলা dashboard অন্য কেউ দখল করতে না পারে। Command password জিজ্ঞেস করবে:
+
+```bash
+php artisan trackflow:user owner you@example.com
+```
+
+এই মুহূর্ত থেকে সবাইকে login করতে হবে। এর আগে পর্যন্ত আগের মতোই network ও access key-ই একমাত্র তালা।
+
+| ভূমিকা | কী পারে |
+|---|---|
+| **Owner** | সবকিছু, ব্যবহারকারী ও dashboard access-সহ |
+| **Admin** | Website, integration, rule ও event; ব্যবহারকারী ও access setting নয় |
+| **Viewer** | শুধু দেখা |
+
+- **ব্যবহারকারী যোগ:** **Users** → **Add user**। একটি temporary password একবারই দেখাবে; প্রথম login-এ তাঁকে নিজের password দিতে হবে।
+- **দুই ধাপের login:** **My account** → **Two-factor login** → **Set up**। Authenticator app দিয়ে QR scan করে 6 অঙ্কের code দিন। Recovery code-গুলো নিরাপদ জায়গায় রাখুন; প্রতিটি একবার কাজ করে।
+- **Password বা ফোন হারালে:** owner **Reset login** চাপবেন। Owner নিজে আটকে গেলে server-এ চালান `php artisan trackflow:user reset you@example.com`।
+
+<a id="s-23-2"></a>
+
+### 23.2 হাসপাতালের জন্য Healthcare privacy mode
+
+Website → **Privacy** tab → **Healthcare privacy mode**। এটি browser ও server দুই জায়গাতেই কাজ করে।
+
+![Privacy tab](docs/images/privacy-tab.png)
+
+| বিষয় | চালু থাকলে |
+|---|---|
+| সম্মতি | Visitor রাজি না হলে কিছুই যায় না |
+| Email, ফোন, নাম, জন্মতারিখ, customer ID | জমা হয় না, পাঠানোও হয় না |
+| পেজের address | শুধু domain; **Paths to keep**-এ লেখা পেজের path থাকে |
+| Title, referrer, URL parameter, UTM | বাদ |
+| Event | শুধু **Allowed events**-এর তালিকা; শুরুতে `PageView` ও `Contact` |
+| `custom_data` | শুধু **Custom data to keep**-এর field |
+| Cookie, form, click ও product tracking | বন্ধ |
+| Ad click ID | বন্ধ; আইনি পরামর্শের পর চালু করা যায় |
+
+> [!WARNING]
+> IP address ও browser-এর নাম তখনও জমা হয় ও পাঠানো হয়, কারণ Meta-র মতো প্ল্যাটফর্ম এগুলো ছাড়া event নেয় না। প্রতিটি pixel-এ **Send the visitor's IP address** ও **Send the browser's user agent** বন্ধ করা যায়; তখন Meta, TikTok ও Snapchat event-টি নাও নিতে পারে এবং কারণসহ **Skipped** দেখাবে। প্ল্যাটফর্ম স্বাস্থ্য-সংক্রান্ত event ফিরিয়ে দিলে TrackFlow নাম বদলে বা আড়াল করে আবার পাঠায় না।
+
+Mode চালুর আগে জমা হওয়া event retry বা replay করলেও একই নিয়মে ছেঁকে পাঠানো হয়। তবে আগের জমা তথ্য database থেকে সঙ্গে সঙ্গে মোছে না; মেয়াদ শেষে মোছে।
+
+<a id="s-23-3"></a>
+
+### 23.3 যেসব পেজ কখনো track হবে না
+
+Website → **Privacy** → **Pages that are never tracked** → **Add page**। Exact, শুরু, অংশ বা `*` pattern দেওয়া যায়, যেমন `/patient/*`। Snippet সেখান থেকে কিছু পাঠায় না, server-ও নেয় না। Visitor browser-এ এই pattern দেখতে পারেন, তাই গোপন কিছু লিখবেন না।
+
+**Blocked data** ঘরে বাড়তি field-এর নাম দিলে সেগুলোও মুছে ফেলা হয়।
+
+<a id="s-23-4"></a>
+
+### 23.4 Consent banner
+
+একই **Privacy** tab-এ **Show TrackFlow's banner** চালু করুন। বাংলা ও ইংরেজিতে সমান দুটি button দেখায়। Visitor পরে ছোট button দিয়ে পছন্দ বদলাতে পারেন। Website-এ আগে থেকে banner থাকলে এটি বন্ধ রাখুন এবং `TrackFlow.consent()` ডাকুন ([15.6](#s-15-6))।
+
+<a id="s-23-5"></a>
+
+### 23.5 একজন ব্যক্তির তথ্য খোঁজা ও মোছা
+
+**Personal data** পেজে email বা ফোন দিয়ে **Search**, তারপর **Delete all**। Event, log ও payload মুছে যায়; দৈনিক যোগফলে ব্যক্তিগত তথ্য নেই বলে সেগুলো থাকে। Audit log-এ লেখা থাকে যে মোছা হয়েছে, কিন্তু কার তা নয়।
+
+- পুরোনো event খুঁজে পেতে একবার চালান: `php artisan trackflow:index-identities`
+- প্ল্যাটফর্মে আগেই পাঠানো তথ্য এতে মোছে না। **Sent to** দেখে সেই প্ল্যাটফর্মে আলাদা অনুরোধ করুন।
+
+<a id="s-23-6"></a>
+
+### 23.6 সতর্কবার্তা (Alerts)
+
+**Settings** → **Alerts** → **Send alerts**। Email address বা একটি webhook (Slack-এর মতো) দিন, সংরক্ষণ করে **Send a test** চাপুন। Worker বা scheduler থামলে, delivery বেশি ব্যর্থ হলে, token বাতিল হলে, website চুপ হয়ে গেলে বা backup না হলে জানাবে। Email-এর জন্য `.env`-এ `MAIL_*` ঠিক থাকতে হবে।
+
+> [!NOTE]
+> পুরো server বন্ধ হয়ে গেলে সে নিজে সতর্কবার্তা পাঠাতে পারে না। তাই বাইরের একটি uptime monitor দিয়ে `GET /api/v1/health` দেখুন। `.env`-এ `TRACKFLOW_HEALTH_TOKEN` দিন এবং monitor-এ header দিন `Authorization: Bearer ...`। সব ঠিক থাকলে 200, নইলে 503।
+
+<a id="s-23-7"></a>
+
+### 23.7 স্বয়ংক্রিয় encrypted backup
+
+```bash
+php artisan trackflow:backup --new-key   # লাইনটি .env-এ বসান
+php artisan optimize && php artisan queue:restart
+php artisan trackflow:backup             # প্রথম backup
+```
+
+এরপর প্রতি রাতে 02:30-এ backup হয়, নিজে যাচাই হয় এবং 14 দিন থাকে (`TRACKFLOW_BACKUP_DAYS`)। ফাইল থাকে `storage/app/private/backups`-এ।
+
+> [!WARNING]
+> `TRACKFLOW_BACKUP_KEY` ও `APP_KEY`-এর কপি **অন্য জায়গায়** রাখুন; এগুলো ছাড়া backup খোলা যায় না। Backup ফাইলও নিয়মিত অন্য কম্পিউটারে কপি করুন, কারণ disk নষ্ট হলে দুটোই যাবে।
+
+ফেরত আনতে: `php artisan trackflow:backup --decrypt=ফাইলের-path --to=/root/restore.sql`, তারপর [18.5](#s-18-5)-এর ধাপ। Decrypt করা ফাইল কাজ শেষে মুছুন।
+
+<a id="s-23-8"></a>
+
+### 23.8 `trackflow:doctor` দিয়ে পরীক্ষা
+
+```bash
+php artisan trackflow:doctor --production
+```
+
+Environment, HTTPS, extension, database, migration, worker, scheduler, access, mail ও backup দেখে **PASS**, **WARN** বা **FAIL** লেখে, সঙ্গে সমাধান। এটি কিছু বদলায় না। একটিও FAIL থাকলে live করবেন না।
+
+<a id="s-23-9"></a>
+
+### 23.9 বাংলা dashboard
+
+বাঁ মেনুর নিচে **বাংলা** চাপুন; আবার **English** চাপলে ফেরত। পছন্দ আপনার account-এ (login না থাকলে browser-এ) থাকে। প্ল্যাটফর্মের error ও log-এর লেখা ইংরেজিতেই থাকে, যাতে খুঁজে পাওয়া সহজ হয়।
+
+<a id="s-23-10"></a>
+
+### 23.10 বিজ্ঞাপনের খরচ ও ROAS
+
+![Ad spend পেজ](docs/images/ad-spend.png)
+
+**Ad spend** → **Add spend**, অথবা **Import CSV**। প্রথম লাইনে column-এর নাম লাগে:
+
+```csv
+date,platform,campaign,amount,currency
+2026-12-20,meta,Winter offer,1250.50,BDT
+2026-12-20,google_ads,,800,BDT
+```
+
+- কোনো লাইনে ভুল থাকলে কিছুই জমা হয় না। একই দিন আবার import করলে আগের পরিমাণ বদলে যায়।
+- খরচ ও বিক্রির মুদ্রা আলাদা হলে **Exchange rates**-এ হার দিন। হার না থাকলে TrackFlow অনুমান করে না; কোন মুদ্রা বাদ গেছে তা দেখায়।
+- এখানকার ROAS = website-এর **সব** `Purchase`-এর মূল্য ÷ খরচ। এটি প্ল্যাটফর্মের নিজের ROAS-এর সঙ্গে মিলবে না। TrackFlow প্ল্যাটফর্ম থেকে খরচ পড়ে না।
+
+<a id="s-23-11"></a>
+
+### 23.11 Event quality
+
+![Event quality পেজ](docs/images/quality.png)
+
+কোন event-এ মূল্য, মুদ্রা, পেজের URL, email বা click ID কত শতাংশে আছে এবং কী উন্নত করা দরকার, তা দেখায়। কারও তথ্য দেখায় না।
+
+<a id="s-23-12"></a>
+
+### 23.12 Rule-এর নতুন নিয়ন্ত্রণ
+
+- **More URL conditions:** একাধিক শর্ত; সবগুলো মিলতে হয়।
+- **Priority:** ছোট সংখ্যা আগে চলে। **Stop later rules** দিলে একই কাজে পরের rule চলে না।
+- **Send to:** কোন কোন pixel-এ যাবে।
+- **Preview on site:** নিজের website খুলে দেখায় কোন event যেত; আসলে কিছু পাঠায় না।
+
+<a id="s-23-13"></a>
+
+### 23.13 Webhook ও pixel-এর নতুন setting
+
+Webhook-এ **Method** (POST, PUT, PATCH), **Timeout, seconds** (সর্বোচ্চ 30) ও **Payload template** দেওয়া যায়। Template একটি JSON, যেখানে `{{event.event_name}}`-এর মতো ঘর বসে।
+
+<a id="s-23-14"></a>
+
+### 23.14 প্রতি website-এর নিজের timezone
+
+Website → **Settings** → **Reports** → **Use this website's timezone**। দিনের হিসাব নতুন করে হয়; যেসব দিনের মূল event মেয়াদ শেষে মুছে গেছে, সেগুলোর আগের যোগফল থাকে।
+
+<a id="s-23-15"></a>
+
+### 23.15 WordPress ও WooCommerce plugin
+
+Project-এর `integrations/wordpress` folder-এ আছে:
+
+```bash
+cd integrations/wordpress && zip -r trackflow.zip trackflow
+```
+
+1. WordPress → **Plugins** → **Add New** → **Upload Plugin** দিয়ে `trackflow.zip` দিন ও activate করুন।
+2. **Settings** → **TrackFlow**-এ TrackFlow-এর address, public ID ও (বিক্রি পাঠাতে) secret key দিন।
+3. হাতে বসানো snippet সরান, নইলে দুবার গোনা হবে। তারপর **Check the connection**।
+
+Order **Processing** বা **Completed** হলে server থেকে একবার `Purchase` যায়; TrackFlow সাময়িক বন্ধ থাকলে পরে আবার চেষ্টা করে। Refund পাঠানো হয় না।
+
+<a id="s-23-16"></a>
+
+### 23.16 Mobile app
+
+আলাদা mobile SDK নেই। App নিজের backend-এ জানাবে, backend server API-তে পাঠাবে ([অধ্যায় 19](#ch-19))। **App-এর ভেতরে secret key রাখবেন না;** app খুলে যে কেউ তা পড়তে পারে।
+
+<a id="s-23-17"></a>
+
+### 23.17 Version upgrade
+
+Repo-র `deploy/` folder-এ nginx, PHP-FPM, Supervisor, cron, logrotate, production `.env`-এর নমুনা, `deploy.sh` ও `rollback.sh` আছে। হাতে করলে ক্রম:
+
+1. Backup নিন।
+2. নতুন code, `composer install --no-dev --optimize-autoloader`, `npm ci && npm run build`।
+3. `php artisan migrate --force` (শুধু যোগ করে, কিছু মোছে না)।
+4. `php artisan optimize`, `php artisan queue:restart`।
+5. `php artisan trackflow:index-identities` (একবার)।
+6. `php artisan trackflow:doctor`।
+
+<a id="s-23-18"></a>
+
+### 23.18 এই server কত event নিতে পারে
+
+Local-এ মাপা (Ryzen 5 PRO 3500U, 8 thread, 13 GB RAM; nginx, PHP-FPM 16 process, MySQL, একই কম্পিউটারে সব):
+
+| একসঙ্গে connection | প্রতি সেকেন্ডে গৃহীত event | মাঝামাঝি সময় | 95% এর মধ্যে |
+|---|---|---|---|
+| 1 | 26 | 41 ms | 46 ms |
+| 10 | 102 | 91 ms | 188 ms |
+| 50 | 184 | 270 ms | 349 ms |
+
+দুটি queue worker সেকেন্ডে প্রায় 54টি event প্রক্রিয়া করেছে; এতে প্ল্যাটফর্মে পাঠানোর সময় নেই। আপনার server-এ নিজে মাপুন: `npm run test:load` (শুধু `_test` database ব্যবহার করে)।

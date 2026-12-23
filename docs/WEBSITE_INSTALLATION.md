@@ -11,7 +11,9 @@
 
 Page views are automatic, including route changes in single-page apps. Forms, clicks and product views are off until you enable them on the **Tracking** tab.
 
-**WordPress / WooCommerce / Shopify / Tag Manager:** add the snippet through the theme header, a header-scripts plugin, or a custom HTML tag that fires on all pages.
+**WordPress and WooCommerce:** use the [plugin](../integrations/wordpress/README.md). It also sends purchases from the server.
+
+**Shopify, Tag Manager and others:** add the snippet through the theme header, a header-scripts plugin, or a custom HTML tag that fires on all pages.
 
 **Other domains.** Browser events are accepted only from listed domains. `www` and the bare domain count as one; add others, such as a checkout domain, on the **Domains** tab. Verifying ownership is optional unless "Accept verified domains only" is on.
 

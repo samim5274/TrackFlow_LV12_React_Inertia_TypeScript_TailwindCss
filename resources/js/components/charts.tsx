@@ -11,7 +11,7 @@ export function ChartCard({ title, description, empty, table, children }: { titl
     const [asTable, setAsTable] = useState(false);
     return (
         <Card title={title} description={description} actions={!empty && <Button variant="ghost" small className="-mt-1 -mr-2.5" aria-pressed={asTable} onClick={() => setAsTable(!asTable)}>{asTable ? tr('Show chart') : tr('Show table')}</Button>}>
-            {empty ? <EmptyState icon="chart" title={tr('No events in this range')}>{tr('Try a longer range or remove a filter.')}</EmptyState> : asTable ? (
+            {empty ? <EmptyState icon="chart" title={tr('No data in this range')}>{tr('Try a longer range or remove a filter.')}</EmptyState> : asTable ? (
                 <div className="-mx-5 max-h-72 overflow-auto">
                     <table className="table">
                         <thead><tr>{table.head.map((h, i) => <th key={h} className={i ? 'num' : ''}>{h}</th>)}</tr></thead>

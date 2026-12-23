@@ -18,7 +18,12 @@
 | `api_keys` | Hashed server API keys bound to one website | unique `key_hash` |
 | `dashboard_access_settings` | Singleton access policy | |
 | `audit_logs` | Administrative actions; survives website deletion | |
-| `analytics_daily` / `analytics_days` | Aggregates and per-day freshness marker | unique `(date, website_id, event_name, source, platform)` |
+| `analytics_daily` | Aggregates | unique `(date, website_id, event_name, source, platform)` |
+| `analytics_site_days` | Per website and day: fresh, dirty or frozen. Replaces `analytics_days`, which is no longer used | unique `(website_id, date)` |
+| `analytics_revenue` | Purchase value per website, day and currency | |
+| `ad_spend`, `exchange_rates` | Entered or imported by hand | |
+| `users` | Dashboard accounts; two-factor secret encrypted | unique `email` |
+| `app_settings`, `alert_states` | Alert settings, backup status, open problems | |
 
 ## Notes
 

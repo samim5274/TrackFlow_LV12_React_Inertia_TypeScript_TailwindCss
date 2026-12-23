@@ -1,6 +1,6 @@
 # JavaScript SDK
 
-Loaded from `/tracker.js` (about 5 KB compressed). It contains no credentials and never blocks or breaks the page.
+Loaded from `/tracker.js` (about 7.5 KB compressed). It contains no credentials and never blocks or breaks the page.
 
 ```js
 TrackFlow.track('Purchase', { value: 1499, currency: 'BDT', order_id: 'A-1' }, { event_id: 'A-1' });
@@ -31,3 +31,13 @@ TrackFlow.push(['track', 'Lead', { value: 25, currency: 'USD' }]);
 - In opt-in mode nothing is sent and no cookie is written before consent. Events are held in memory and sent if the visitor agrees.
 - Failed requests are retried while the page is open; unsent events are handed to the browser when it closes. Events are not kept after the page closes without a connection.
 - Form values are never read.
+
+**Since 1.1**
+
+- `TrackFlow.showConsent()` or any element with `data-tf-consent` opens TrackFlow's banner again, when the banner is on for the website.
+- Excluded pages and healthcare privacy mode are set in the dashboard and applied here before anything is sent. In healthcare mode `identify()` has no effect.
+- *Preview on site* opens your website with a list of the events it would send. Nothing is sent.
+
+## Mobile apps
+
+There is no mobile SDK. Let the app call your own backend, and let the backend call [the API](API_DOCUMENTATION.md) with its key. Never put a secret key in an app: anyone can read it there. TikTok accepts website events only, and Snapchat app events are not supported.

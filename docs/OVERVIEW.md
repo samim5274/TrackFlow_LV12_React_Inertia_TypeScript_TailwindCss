@@ -14,7 +14,7 @@ php artisan queue:work     # delivers events
 php artisan schedule:work  # retries lost jobs, analytics, retention
 ```
 
-**There is no login.** The dashboard opens only from the local network until you change that under Settings.
+The dashboard opens only from the local network until you change that under Settings. Login starts once you create an owner: `php artisan trackflow:user owner you@example.com`. Before going live run `php artisan trackflow:doctor --production`.
 
 | Guide | |
 |---|---|

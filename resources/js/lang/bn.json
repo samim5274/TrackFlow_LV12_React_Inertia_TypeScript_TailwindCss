@@ -681,7 +681,7 @@
     "You are signed in as a viewer: you can look, but not change anything.": "আপনি viewer হিসেবে আছেন: দেখতে পারবেন, কিছু বদলাতে পারবেন না।",
     "Show chart": "Chart দেখুন",
     "Show table": "Table দেখুন",
-    "No events in this range": "এই সময়ে কোনো event নেই",
+    "No data in this range": "এই সময়ে কোনো তথ্য নেই",
     "Try a longer range or remove a filter.": "বেশি দিনের সময় নিন বা একটি ফিল্টার সরান।",
     "{0}. Use the arrow keys to read values.": "{0}। মান পড়তে arrow key ব্যবহার করুন।",
     "Platforms": "প্ল্যাটফর্ম",

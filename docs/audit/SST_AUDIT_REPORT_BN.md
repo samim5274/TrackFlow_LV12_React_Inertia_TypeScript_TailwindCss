@@ -35,27 +35,27 @@ flowchart LR
 
 | ID | মাত্রা | এলাকা | কোথায় | সমস্যা ও প্রভাব | সমাধান | অবস্থা |
 |---|---|---|---|---|---|---|
-| F01 | High | Analytics | `config/app.php:68` | Application-এর timezone `Asia/Dhaka` হওয়ায় হিসাব 6 ঘণ্টা সরে; 3টি test ব্যর্থ | `UTC`-তে ফেরত | খোলা |
-| F02 | High | Queue | `SweepCommand.php:42` | Worker এক ঘণ্টার বেশি বন্ধ থাকলে একই delivery প্রতি মিনিটে আবার queue-তে যায় | একবার পাঠিয়ে এক ঘণ্টা অপেক্ষা | খোলা |
-| F03 | Medium | Queue | `DeliveryService.php:26` | পুরোনো job অপেক্ষার সময় শেষ হওয়ার আগেই retry করে ফেলে | `next_retry_at` মিলিয়ে নেওয়া | খোলা |
-| F04 | Medium | Queue | `DeliveryService.php:26` | যে delivery worker-কে crash করায়, সেটি অনন্তকাল চলতে পারে | সর্বোচ্চ চেষ্টার পর ব্যর্থ ধরা | খোলা |
-| F05 | High | Privacy | `MappingResolver.php:22` | Retry ও replay-র সময় সম্মতি আবার দেখা হয় না | পাঠানোর ঠিক আগে পরীক্ষা | খোলা |
-| F06 | Medium | Dedup | `IngestionService.php:110` | Browser-এর কপি আগে এলে server-এর email/phone বাদ পড়ে, match কমে | না-পাঠানো event-এ শুধু ফাঁকা ঘর পূরণ | খোলা |
-| F07 | Medium | Adapter | `UserDataNormalizer.php:121` | বাংলা অঙ্কের ফোন নম্বর হারিয়ে যায়, `+880 (0)…` ভুল হয় | অঙ্ক রূপান্তর | খোলা |
-| F08 | Medium | Security | `DashboardAccess.php:28` | একই server-এর proxy `X-Forwarded-For` না দিলে বাইরের visitor-কে local ধরা হয় | অন্য proxy header-ও দেখা | খোলা |
-| F09 | Medium | Privacy | `RetentionService.php:31` | পরিচয় মোছার সময় প্ল্যাটফর্মের উত্তর, title, referrer ও visitor ID থেকে যায় | এগুলোও মোছা | খোলা |
-| F10 | Medium | Analytics | `AnalyticsAggregator.php:103` | এক website-এর মেয়াদ শেষ হলে অন্য website-এর ওই দিনের হিসাবও জমে যায় | প্রতি website আলাদা | খোলা |
-| F11 | Low | Scheduler | `routes/console.php:14` | Prune চলে ঢাকার সকাল 09:10-এ | Reporting timezone-এর রাত 03:10 | খোলা |
-| F12 | Medium | Privacy | `bootstrap/app.php` | Database error হলে query-র মান (email হতে পারে) log-এ লেখা হয় | মান ছাড়া log | খোলা |
-| F13 | Low | API | `IngestionService.php:155` | Millisecond সময় দিলে error বোঝা যায় না | স্পষ্ট বার্তা | খোলা |
-| F14 | Low | Database | `tracking_events` | এক website-এর `event_id` খোঁজা ও Event manager-এর "last seen" পুরো index পড়ে (1 লাখ সারিতে 269 ms) | দুটি index | খোলা |
-| F15 | Medium | SDK | `tracker.js:228` | পাঠানো চলাকালে সম্মতি তুলে নিলে ব্যর্থ batch পরে আবার যায় | সম্মতি না থাকলে ফেলে দেওয়া | খোলা |
-| F16 | Critical | Privacy | `SensitiveData.php:8` | স্বাস্থ্য ও পরিচয়ের key, ফোন নম্বর এবং URL parameter ফিল্টার হয় না | A1–A3 | খোলা |
-| F17 | High | Security | `routes/web.php` | User account, role ও 2FA নেই | A6 | খোলা |
+| F01 | High | Analytics | `config/app.php:68` | Application-এর timezone `Asia/Dhaka` হওয়ায় হিসাব 6 ঘণ্টা সরে; 3টি test ব্যর্থ | `UTC`-তে ফেরত | ঠিক হয়েছে |
+| F02 | High | Queue | `SweepCommand.php:42` | Worker এক ঘণ্টার বেশি বন্ধ থাকলে একই delivery প্রতি মিনিটে আবার queue-তে যায় | একবার পাঠিয়ে এক ঘণ্টা অপেক্ষা | ঠিক হয়েছে |
+| F03 | Medium | Queue | `DeliveryService.php:26` | পুরোনো job অপেক্ষার সময় শেষ হওয়ার আগেই retry করে ফেলে | `next_retry_at` মিলিয়ে নেওয়া | ঠিক হয়েছে |
+| F04 | Medium | Queue | `DeliveryService.php:26` | যে delivery worker-কে crash করায়, সেটি অনন্তকাল চলতে পারে | সর্বোচ্চ চেষ্টার পর ব্যর্থ ধরা | ঠিক হয়েছে |
+| F05 | High | Privacy | `MappingResolver.php:22` | Retry ও replay-র সময় সম্মতি আবার দেখা হয় না | পাঠানোর ঠিক আগে পরীক্ষা | ঠিক হয়েছে |
+| F06 | Medium | Dedup | `IngestionService.php:110` | Browser-এর কপি আগে এলে server-এর email/phone বাদ পড়ে, match কমে | না-পাঠানো event-এ শুধু ফাঁকা ঘর পূরণ | ঠিক হয়েছে |
+| F07 | Medium | Adapter | `UserDataNormalizer.php:121` | বাংলা অঙ্কের ফোন নম্বর হারিয়ে যায়, `+880 (0)…` ভুল হয় | অঙ্ক রূপান্তর | ঠিক হয়েছে |
+| F08 | Medium | Security | `DashboardAccess.php:28` | একই server-এর proxy `X-Forwarded-For` না দিলে বাইরের visitor-কে local ধরা হয় | অন্য proxy header-ও দেখা | ঠিক হয়েছে |
+| F09 | Medium | Privacy | `RetentionService.php:31` | পরিচয় মোছার সময় প্ল্যাটফর্মের উত্তর, title, referrer ও visitor ID থেকে যায় | এগুলোও মোছা | ঠিক হয়েছে |
+| F10 | Medium | Analytics | `AnalyticsAggregator.php:103` | এক website-এর মেয়াদ শেষ হলে অন্য website-এর ওই দিনের হিসাবও জমে যায় | প্রতি website আলাদা | ঠিক হয়েছে |
+| F11 | Low | Scheduler | `routes/console.php:14` | Prune চলে ঢাকার সকাল 09:10-এ | Reporting timezone-এর রাত 03:10 | ঠিক হয়েছে |
+| F12 | Medium | Privacy | `bootstrap/app.php` | Database error হলে query-র মান (email হতে পারে) log-এ লেখা হয় | মান ছাড়া log | ঠিক হয়েছে |
+| F13 | Low | API | `IngestionService.php:155` | Millisecond সময় দিলে error বোঝা যায় না | স্পষ্ট বার্তা | ঠিক হয়েছে |
+| F14 | Low | Database | `tracking_events` | এক website-এর `event_id` খোঁজা ও Event manager-এর "last seen" পুরো index পড়ে (1 লাখ সারিতে 269 ms) | দুটি index | ঠিক হয়েছে |
+| F15 | Medium | SDK | `tracker.js:228` | পাঠানো চলাকালে সম্মতি তুলে নিলে ব্যর্থ batch পরে আবার যায় | সম্মতি না থাকলে ফেলে দেওয়া | ঠিক হয়েছে |
+| F16 | Critical | Privacy | `SensitiveData.php:8` | স্বাস্থ্য ও পরিচয়ের key, ফোন নম্বর এবং URL parameter ফিল্টার হয় না | A1–A3 | ঠিক হয়েছে |
+| F17 | High | Security | `routes/web.php` | User account, role ও 2FA নেই | A6 | ঠিক হয়েছে |
 | F18 | High | Database | `.env` (মালিকের কাজ) | MySQL account-এর global সব ক্ষমতা আছে, password দুর্বল | আলাদা সীমিত user | মালিকের কাজ |
-| F19 | Low | Meta | `config/tracking.php:60` | `v25.0` এখনো চালু (Graph: 29 জুলাই 2028 পর্যন্ত), তবে সর্বশেষ `v27.0` | Default `v27.0` | খোলা |
-| F20 | Medium | Security | `SecurityHeaders.php:18` | CSP-তে script-এর সীমা নেই | Nonce-সহ CSP | খোলা |
-| F21 | Medium | Settings | `Website.timezone` | **Timezone** ঘরটি জমা হয় কিন্তু ব্যবহৃত হয় না | B12 | খোলা |
+| F19 | Low | Meta | `config/tracking.php:60` | `v25.0` এখনো চালু (Graph: 29 জুলাই 2028 পর্যন্ত), তবে সর্বশেষ `v27.0` | Default `v27.0` | ঠিক হয়েছে |
+| F20 | Medium | Security | `SecurityHeaders.php:18` | CSP-তে script-এর সীমা নেই | Nonce-সহ CSP | ঠিক হয়েছে |
+| F21 | Medium | Settings | `Website.timezone` | **Timezone** ঘরটি জমা হয় কিন্তু ব্যবহৃত হয় না | B12 | ঠিক হয়েছে |
 
 ## 4. যাচাই করে ঠিক পাওয়া গেছে
 
@@ -82,9 +82,9 @@ flowchart LR
 | Snapchat | আছে | উত্তীর্ণ | মিলেছে (developers.snap.com) | **না** |
 | Webhook | আছে | উত্তীর্ণ | প্রযোজ্য নয় | আপনার endpoint দিয়ে বাকি |
 
-## 6. যেসব সুবিধা নেই
+## 6. যেসব সুবিধা শুরুতে ছিল না
 
-A1–A10, B11–B15 ও C16–C17-এর একটিও শুরুতে ছিল না। ক্রম: A, তারপর B, শেষে C। অগ্রগতি `docs/audit/PROGRESS.md`-এ।
+A1–A10, B11–B15, C16 ও C17 সবগুলো যোগ হয়েছে। ব্যবহারের নিয়ম README-র অধ্যায় 23-এ।
 
 ## 7. Baseline (ঠিক করার আগে)
 
@@ -96,3 +96,28 @@ A1–A10, B11–B15 ও C16–C17-এর একটিও শুরুতে ছ�
 | TypeScript | error নেই |
 | Pint | 1টি style সমস্যা (`bootstrap/app.providers.php`) |
 | Migration | 8টি, সব চালানো |
+
+## 8. শেষ যাচাই (23 ডিসেম্বর 2026)
+
+| পরীক্ষা | ফল |
+|---|---|
+| PHP test, SQLite, নতুন copy-তে | 200 পাস |
+| PHP test, MySQL 8.4 `trackflow_test` | 200 পাস |
+| 6টি নতুন migration: পুরোনো version-এর তথ্যসহ up, down, আবার up (MySQL) | ঠিক; event, token ও যোগফল অক্ষত, পুরোনো code-ও চলে |
+| নতুন copy-তে `composer install --no-dev`, `npm ci`, build, TypeScript, Pint | ঠিক |
+| `composer audit`, `npm audit` | জানা ত্রুটি 0 |
+| SDK, আসল Chrome-এ | 8 পাস |
+| End-to-end: আসল server, queue ও scheduler, mock প্ল্যাটফর্ম | সব পাস |
+| Healthcare mode-এর payload, database row ও log | পরিচয় বা স্বাস্থ্যতথ্য পাওয়া যায়নি; IP ও browser-এর নাম থাকে |
+| 26টি dashboard পেজ, 2 ভাষা, 2 theme, 2 মাপ | Console error বা পাশে বেরিয়ে যাওয়া নেই |
+| WordPress 7.2 ও WooCommerce 11.4.1, local (Store API checkout) | পাস; পুরোনো ধরনের checkout পরীক্ষা হয়নি |
+| `deploy/nginx.conf` ও `supervisor.conf`, local-এ আলাদা port-এ | চলে; `.env` ও ভেতরের PHP file বন্ধ |
+| Load test | 50 connection-এ 184 event/সেকেন্ড; README 23.18 |
+
+**যাচাই হয়নি:** কোনো প্ল্যাটফর্মে live event; `deploy.sh`, `rollback.sh`, PHP-FPM pool ও CI workflow চালানো (শুধু syntax দেখা); আসল HTTPS domain; আসল email পাঠানো।
+
+**F01 নিয়ে সতর্কতা:** আগের ভুল timezone নিয়ে জমা হওয়া event-এর সময় 6 ঘণ্টা এগিয়ে লেখা। এই কম্পিউটারের database-এ কোনো event ছিল না, তাই এখানে কিছু ঠিক করতে হয়নি। অন্য কোথাও ওই version চলে থাকলে সেখানকার পুরোনো report 6 ঘণ্টা সরা থাকবে।
+
+## 9. সিদ্ধান্ত
+
+**Ready after listed owner steps।** Code প্রস্তুত, তবে `docs/audit/PRODUCTION_CHECKLIST_BN.md`-এর ধাপগুলো, বিশেষ করে সীমিত database user (F18), owner account এবং প্রতিটি প্ল্যাটফর্মে live পরীক্ষা, শেষ না করে চালু করবেন না।
