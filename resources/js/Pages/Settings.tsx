@@ -1,14 +1,16 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
-import { Button, Card, Confirm, EmptyState, Field, Notice, PageHeader, Pagination, Toggle } from '@/components/ui';
-import { dateTime } from '@/lib';
+import { Badge, Button, Card, Code, Confirm, EmptyState, Field, Lines, Notice, PageHeader, Pagination, Toggle } from '@/components/ui';
+import { ago, dateTime } from '@/lib';
 import type { Json, Page } from '@/types';
 
 type Access = { mode: 'public' | 'lan' | 'allowlist'; forced_mode: string | null; ip_allowlist: string[]; access_key_enabled: boolean; access_key_last_four: string | null; accept_website_secret: boolean; accept_api_keys: boolean; your_ip: string };
 type Audit = { id: number; action: string; subject: string; website: string | null; ip: string | null; user: string | null; changes: Json | null; at: string };
+type AlertSettings = { enabled: boolean; emails: string[]; webhook_host: string | null; cooldown_hours: number; failure_rate: number; quiet_hours: number; mail_ready: boolean; open: { message: string; since: string }[] };
+type Backup = { enabled: boolean; days: number; succeeded_at: string | null; file: string | null; bytes: number | null; error: string | null };
 const MODES = { lan: ['LAN only', 'Private network and this computer.'], allowlist: ['IP allowlist', 'Only the addresses you list.'], public: ['Public', 'Anyone who can reach this server.'] } as const;
 
-export default function Settings({ access, system, debugWarning, audit, loginRequired }: { loginRequired: boolean; access: Access; system: Record<string, string>; debugWarning: boolean; audit: Page<Audit> }) {
+export default function Settings({ access, system, debugWarning, audit, loginRequired, alerts, backup }: { loginRequired: boolean; alerts: AlertSettings; backup: Backup; access: Access; system: Record<string, string>; debugWarning: boolean; audit: Page<Audit> }) {
     const form = useForm({ mode: access.mode, ip_allowlist: access.ip_allowlist, access_key_enabled: access.access_key_enabled, accept_website_secret: access.accept_website_secret, accept_api_keys: access.accept_api_keys });
     const [list, setList] = useState(access.ip_allowlist.join('\n'));
     const [confirm, setConfirm] = useState(false);
@@ -36,6 +38,8 @@ export default function Settings({ access, system, debugWarning, audit, loginReq
                         <div className="mt-4 flex justify-end">{can.own ? <Button type="submit" variant="primary" busy={form.processing} disabled={!form.isDirty}>Save access settings</Button> : <p className="text-sm text-muted">Only an owner can change these settings.</p>}</div>
                     </Card>
                 </form>
+                <Alerts alerts={alerts} />
+                <Card title="Backups" actions={backup.enabled ? <Badge tone="good" icon="check">On</Badge> : <Badge tone="warn" icon="alert">Off</Badge>}><BackupStatus backup={backup} /></Card>
                 <Card title="System" description="Set in .env. See docs/INSTALLATION.md."><dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[12rem_1fr]">{Object.entries(system).map(([k, v]) => <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd>{v}</dd></div>)}</dl></Card>
             </div>
             <Card title="Audit log" description="Changes made through the dashboard and console." className="mt-5" flush>
@@ -44,5 +48,46 @@ export default function Settings({ access, system, debugWarning, audit, loginReq
             </Card>
             <Confirm open={confirm} onClose={() => setConfirm(false)} busy={busy} action="Replace key" title="Replace the access key?" onConfirm={() => router.post('/settings/access-key', {}, { preserveScroll: true, preserveState: true, onStart: () => setBusy(true), onFinish: () => { setBusy(false); setConfirm(false); } })}>Everyone else is signed out and needs the new key.</Confirm>
         </>
+    );
+}
+
+function Alerts({ alerts }: { alerts: AlertSettings }) {
+    const { can } = usePage().props.app;
+    const [testing, setTesting] = useState(false);
+    const form = useForm({ enabled: alerts.enabled, emails: alerts.emails, webhook_url: '', remove_webhook: false, cooldown_hours: alerts.cooldown_hours, failure_rate: alerts.failure_rate, quiet_hours: alerts.quiet_hours });
+    const errors = form.errors as Record<string, string | undefined>;
+    const amount = (key: 'cooldown_hours' | 'failure_rate' | 'quiet_hours', label: string, help: string, min: number, max: number) => (
+        <Field label={label} help={help} error={errors[key]}><input className="input" type="number" min={min} max={max} required value={form.data[key]} onChange={(e) => form.setData(key, Number(e.target.value))} /></Field>
+    );
+    return (
+        <Card title="Alerts" description="Tells you when the worker or scheduler stops, deliveries fail, a token is refused, a website goes quiet, a job crashes or a backup is missing. Messages contain no visitor data.">
+            {alerts.open.length > 0 && <div className="mb-4 space-y-2">{alerts.open.map((a) => <Notice key={a.message} tone="warn">{a.message} <span className="text-muted">Since {dateTime(a.since)}</span></Notice>)}</div>}
+            <form onSubmit={(e) => { e.preventDefault(); form.put('/settings/alerts', { preserveScroll: true, preserveState: true, onSuccess: () => { form.setData((d) => ({ ...d, webhook_url: '', remove_webhook: false })); } }); }}>
+                <fieldset disabled={!can.own} className="min-w-0 space-y-4">
+                    <Toggle label="Send alerts" checked={form.data.enabled} onChange={(v) => form.setData('enabled', v)} />
+                    <Field label="Email addresses" optional help="One per line." error={Object.entries(errors).find(([k]) => k.startsWith('emails'))?.[1]}><Lines rows={2} value={form.data.emails} onChange={(v) => form.setData('emails', v)} /></Field>
+                    {!alerts.mail_ready && form.data.emails.length > 0 && <Notice tone="warn">Email is not set up: MAIL_MAILER in .env writes messages to a log file instead of sending them.</Notice>}
+                    <Field label="Webhook URL" optional help={alerts.webhook_host ? `One is saved for ${alerts.webhook_host}. Leave blank to keep it.` : 'Receives JSON with a "text" field, as Slack expects.'} error={errors.webhook_url}><input className="input" type="url" autoComplete="off" value={form.data.webhook_url} onChange={(e) => form.setData('webhook_url', e.target.value)} /></Field>
+                    {alerts.webhook_host && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.data.remove_webhook} onChange={(e) => form.setData('remove_webhook', e.target.checked)} />Remove the saved webhook</label>}
+                    <div className="grid gap-4 sm:grid-cols-3">
+                        {amount('cooldown_hours', 'Remind every, hours', 'While a problem lasts.', 1, 168)}
+                        {amount('failure_rate', 'Failure rate, %', 'Per account, in the last hour.', 1, 100)}
+                        {amount('quiet_hours', 'Quiet website, hours', '0 turns this check off.', 0, 48)}
+                    </div>
+                </fieldset>
+                {can.own && <div className="mt-4 flex justify-end gap-2"><Button busy={testing} onClick={() => router.post('/settings/alerts/test', {}, { preserveScroll: true, preserveState: true, onStart: () => setTesting(true), onFinish: () => setTesting(false) })}>Send a test</Button><Button type="submit" variant="primary" busy={form.processing} disabled={!form.isDirty}>Save alerts</Button></div>}
+            </form>
+        </Card>
+    );
+}
+
+function BackupStatus({ backup }: { backup: Backup }) {
+    if (!backup.enabled) return <div className="space-y-3 text-sm"><p>The database is not being backed up by TrackFlow. Create a key, put it in .env and keep a copy elsewhere. Backups then run every night.</p><Code>php artisan trackflow:backup --new-key</Code></div>;
+    return (
+        <div className="space-y-3 text-sm">
+            {backup.error && <Notice tone="bad">The last backup failed: {backup.error}</Notice>}
+            <p>{backup.succeeded_at ? <>Last backup {ago(backup.succeeded_at)}: <code className="break-all">{backup.file}</code>, {Math.max(1, Math.round((backup.bytes ?? 0) / 1024)).toLocaleString('en-US')} KB. It was read back and is complete.</> : 'No backup has been made yet.'}</p>
+            <p className="text-muted">Encrypted, kept for {backup.days} days on this server. Copy them to another machine too.</p>
+        </div>
     );
 }

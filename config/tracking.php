@@ -49,6 +49,22 @@ return [
         'cooldown' => (int) env('TRACKING_BREAKER_COOLDOWN', 120),
     ],
 
+    'health' => [
+        // Enables GET /api/v1/health for uptime monitors.
+        'token' => env('TRACKFLOW_HEALTH_TOKEN'),
+        'backlog_minutes' => (int) env('TRACKFLOW_BACKLOG_MINUTES', 15),
+    ],
+
+    'backup' => [
+        // Backups run every night once this is set. Keep it apart from the backups.
+        'key' => env('TRACKFLOW_BACKUP_KEY'),
+        'path' => env('TRACKFLOW_BACKUP_PATH'),
+        // Null means the default database.
+        'connection' => null,
+        'days' => max(1, (int) env('TRACKFLOW_BACKUP_DAYS', 14)),
+        'mysqldump' => env('TRACKFLOW_MYSQLDUMP', 'mysqldump'),
+    ],
+
     'dashboard' => [
         // Set to public, lan or allowlist to override the saved mode (recovery from a lockout).
         'force_mode' => env('TRACKFLOW_DASHBOARD_MODE'),

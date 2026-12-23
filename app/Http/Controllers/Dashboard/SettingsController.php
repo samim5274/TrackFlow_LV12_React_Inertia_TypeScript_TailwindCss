@@ -3,19 +3,25 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
+use App\Models\AppSetting;
 use App\Models\AuditLog;
 use App\Models\DashboardAccessSetting;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\Operations\Alerts;
 use App\Services\Security\DashboardAccess;
+use App\Services\Security\WebhookUrlGuard;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use InvalidArgumentException;
 
 class SettingsController extends Controller
 {
@@ -48,12 +54,75 @@ class SettingsController extends Controller
                 'Delivery attempts' => (string) config('tracking.delivery.max_attempts'),
                 'Default retention' => config('tracking.retention_days').' days events, '.config('tracking.pii_retention_days').' days identities, '.config('tracking.log_retention_days').' days logs',
             ],
+            'alerts' => $this->alerts(),
+            'backup' => ['enabled' => (bool) config('tracking.backup.key'), 'days' => config('tracking.backup.days'), ...AppSetting::read('backup', ['succeeded_at' => null, 'file' => null, 'bytes' => null, 'error' => null])],
             'debugWarning' => config('app.debug') && app()->isProduction(),
             'audit' => AuditLog::with('website:id,name')->latest('id')->paginate(20, pageName: 'audit_page')->withQueryString()->through(fn (AuditLog $a) => [
                 'id' => $a->id, 'action' => $a->action, 'subject' => trim("{$a->subject_type} {$a->subject_label}"), 'website' => $a->website?->name,
                 'ip' => $a->ip_address, 'user' => $a->user_name, 'changes' => $a->changes, 'at' => $a->created_at?->toIso8601String(),
             ]),
         ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function alerts(): array
+    {
+        $settings = Alerts::settings();
+        $url = $settings['webhook_url'];
+        unset($settings['webhook_url']);
+
+        return [
+            ...$settings,
+            // The path often is the secret, so only the host is shown.
+            'webhook_host' => $url ? parse_url($url, PHP_URL_HOST) : null,
+            'mail_ready' => ! in_array(config('mail.default'), ['log', 'array'], true),
+            'open' => DB::table('alert_states')->orderBy('since')->get(['message', 'since'])->map(fn ($a) => ['message' => $a->message, 'since' => Carbon::parse($a->since, 'UTC')->toIso8601String()]),
+        ];
+    }
+
+    public function updateAlerts(Request $request, WebhookUrlGuard $guard): RedirectResponse
+    {
+        $data = $request->validate([
+            'enabled' => ['required', 'boolean'],
+            'emails' => ['array', 'max:10'],
+            'emails.*' => ['email', 'max:255', 'distinct'],
+            'webhook_url' => ['nullable', 'string', 'max:1000', function ($attribute, $value, $fail) use ($guard) {
+                try {
+                    $guard->inspect((string) $value);
+                } catch (InvalidArgumentException $e) {
+                    $fail($e->getMessage());
+                }
+            }],
+            'remove_webhook' => ['boolean'],
+            'cooldown_hours' => ['required', 'integer', 'between:1,168'],
+            'failure_rate' => ['required', 'integer', 'between:1,100'],
+            'quiet_hours' => ['required', 'integer', 'between:0,48'],
+        ]);
+        $url = $request->boolean('remove_webhook') ? null : ($data['webhook_url'] ?? Alerts::settings()['webhook_url']);
+        $emails = array_values($data['emails'] ?? []);
+        if ($data['enabled'] && ! $emails && ! $url) {
+            throw ValidationException::withMessages(['emails' => 'Add an email address or a webhook.']);
+        }
+        unset($data['remove_webhook']);
+        AppSetting::write('alerts', [...$data, 'emails' => $emails, 'webhook_url' => $url]);
+        $this->audit->log('alerts.updated', null, ['enabled' => $data['enabled'], 'emails' => count($emails), 'webhook' => (bool) $url]);
+        $this->toast('Alert settings saved.');
+
+        return back();
+    }
+
+    public function testAlerts(Alerts $alerts): RedirectResponse
+    {
+        $settings = Alerts::settings();
+        if (! $settings['emails'] && ! $settings['webhook_url']) {
+            $this->toast('Save an email address or a webhook first.', 'error');
+
+            return back();
+        }
+        $errors = $alerts->test();
+        $this->toast($errors ? implode(' ', $errors) : 'Test message sent. Check that it arrived.', $errors ? 'error' : 'success');
+
+        return back();
     }
 
     public function updateAccess(Request $request): RedirectResponse

@@ -1,11 +1,15 @@
 <?php
 
 use App\Http\Controllers\Api\CollectController;
+use App\Http\Controllers\Api\HealthController;
 use App\Http\Controllers\Api\SiteConfigController;
 use App\Http\Controllers\Api\TrackEventController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
+    // No rate limiter: it uses the cache, which this endpoint must be able to report as broken.
+    Route::get('health', HealthController::class)->name('health');
+
     // Public: called by tracker.js. Identified by public ID, authorised by domain.
     Route::post('collect', CollectController::class)
         ->middleware(['payload.limit', 'throttle:tracking'])->name('tracking.collect');

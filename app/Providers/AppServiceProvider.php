@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Services\Operations\Alerts;
+use App\Services\Operations\HealthChecks;
 use App\Services\QueueMonitor;
 use App\Services\Security\WebhookUrlGuard;
 use App\Services\Websites\DomainVerifier;
@@ -59,6 +61,10 @@ class AppServiceProvider extends ServiceProvider
             if (time() - $last >= 15) {
                 $last = time();
                 Cache::put(QueueMonitor::WORKER_KEY, $last, 86400);
+                // The scheduler sends alerts, so the worker watches the scheduler.
+                if (! app(HealthChecks::class)->schedulerRunning() && Cache::add('trackflow:worker-alerts', 1, 300)) {
+                    rescue(fn () => app(Alerts::class)->run());
+                }
             }
         });
     }

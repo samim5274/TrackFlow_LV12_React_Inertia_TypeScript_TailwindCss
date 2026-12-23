@@ -109,6 +109,8 @@ Route::middleware('dashboard')->group(function () {
     Route::middleware('can:own')->group(function () {
         Route::put('settings/access', [SettingsController::class, 'updateAccess'])->name('settings.access');
         Route::post('settings/access-key', [SettingsController::class, 'regenerateKey'])->name('settings.access-key');
+        Route::put('settings/alerts', [SettingsController::class, 'updateAlerts'])->name('settings.alerts');
+        Route::post('settings/alerts/test', [SettingsController::class, 'testAlerts'])->middleware('throttle:5,1')->name('settings.alerts.test');
         Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::post('users/{user}/reset', [UserController::class, 'reset'])->name('users.reset');
     });
