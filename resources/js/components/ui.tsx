@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { cloneElement, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react';
 import { platformName, PLATFORMS } from '@/lib';
 import type { DeliveryStatus, Page, Status } from '@/types';
@@ -33,9 +33,11 @@ export function Card({ title, description, actions, children, className = '', fl
     );
 }
 
-type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'ghost' | 'danger'; small?: boolean; icon?: IconName; busy?: boolean };
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'ghost' | 'danger'; small?: boolean; icon?: IconName; busy?: boolean; /** Changes data, so viewers do not see it. Submit buttons are this by default. */ manage?: boolean; /** A viewer may use it, for example on their own account. */ own?: boolean };
 
-export function Button({ variant = 'secondary', small, icon, busy, children, className = '', disabled, type = 'button', ...rest }: ButtonProps) {
+export function Button({ variant = 'secondary', small, icon, busy, children, className = '', disabled, type = 'button', manage = type === 'submit', own, ...rest }: ButtonProps) {
+    const { can } = usePage().props.app;
+    if (manage && !own && !can.manage) return null;
     return (
         <button type={type} disabled={disabled || busy} aria-busy={busy || undefined} className={`btn btn-${variant} ${small ? 'btn-sm' : ''} ${className}`} {...rest}>
             {icon && <Icon name={busy ? 'refresh' : icon} className={`size-4 ${busy ? 'animate-spin' : ''}`} />}
@@ -80,8 +82,9 @@ export function Toggle({ label, help, checked, onChange, disabled }: { label: st
 }
 
 export function Switch({ checked, onChange, disabled, label, labelledBy }: { checked: boolean; onChange: (value: boolean) => void; disabled?: boolean; label?: string; labelledBy?: string }) {
+    const { can } = usePage().props.app;
     return (
-        <button type="button" role="switch" aria-checked={checked} aria-label={label} aria-labelledby={labelledBy} disabled={disabled} onClick={() => onChange(!checked)}
+        <button type="button" role="switch" aria-checked={checked} aria-label={label} aria-labelledby={labelledBy} disabled={disabled || !can.manage} onClick={() => onChange(!checked)}
             className={`relative h-6 w-10 shrink-0 rounded-full transition-colors disabled:opacity-50 ${checked ? 'bg-brand' : 'bg-line-strong'}`}>
             <span className={`absolute top-0.5 left-0.5 size-5 rounded-full bg-surface transition-transform ${checked ? 'translate-x-4' : ''}`} />
         </button>
@@ -199,7 +202,7 @@ export function Confirm({ open, onClose, onConfirm, title, children, action = 'D
             <div className="text-sm">{children}</div>
             <div className="mt-6 flex justify-end gap-2">
                 <Button onClick={onClose}>Cancel</Button>
-                <Button variant={danger ? 'danger' : 'primary'} busy={busy} disabled={disabled} onClick={onConfirm}>{action}</Button>
+                <Button manage variant={danger ? 'danger' : 'primary'} busy={busy} disabled={disabled} onClick={onConfirm}>{action}</Button>
             </div>
         </Dialog>
     );

@@ -87,6 +87,6 @@ export type Toast = { type: 'success' | 'error' | 'warning'; message: string };
 declare module '@inertiajs/core' {
     export interface InertiaConfig {
         flashDataType: { toast?: Toast; secret?: { label: string; value: string } };
-        sharedPageProps: { app: { access_mode: string; access_key_enabled: boolean; open_failures: number; websites: Option[] } };
+        sharedPageProps: { app: { access_mode: string; access_key_enabled: boolean; open_failures: number; websites: Option[]; user: { id: number; name: string; role: string; must_change_password: boolean } | null; can: { manage: boolean; own: boolean } } };
     }
 }

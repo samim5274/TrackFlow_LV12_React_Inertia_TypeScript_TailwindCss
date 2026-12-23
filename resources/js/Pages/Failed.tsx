@@ -28,7 +28,7 @@ export default function Failed({ filters, failures, summary }: { filters: Filter
                 <PlatformSelect value={filters.platform} onChange={(v) => { setSelected([]); apply({ platform: v || null }); }} />
                 {selected.length > 0 && (
                     <span className="flex items-center gap-2 sm:ml-auto"><span className="text-sm text-muted">{selected.length} selected</span>
-                        <Button variant="primary" icon="refresh" busy={busy} onClick={() => act('retry', selected)}>Retry</Button><Button disabled={busy} onClick={() => act('dismiss', selected)}>Dismiss</Button></span>
+                        <Button manage variant="primary" icon="refresh" busy={busy} onClick={() => act('retry', selected)}>Retry</Button><Button manage disabled={busy} onClick={() => act('dismiss', selected)}>Dismiss</Button></span>
                 )}
             </div>
             {isOpen && summary.length > 0 && (
@@ -57,7 +57,7 @@ export default function Failed({ filters, failures, summary }: { filters: Filter
                                         <td className="max-w-md"><p className="line-clamp-2 break-words" title={f.error}>{f.error}</p><p className="mt-1 flex gap-1.5">{f.error_code && <code className="text-xs text-muted">{f.error_code}</code>}{f.is_retryable && <Badge tone="warn">Temporary</Badge>}{f.resolution && <Badge>{f.resolution}</Badge>}</p></td>
                                         <td className="num">{f.attempts}</td>
                                         <td className="whitespace-nowrap text-muted" title={dateTime(f.failed_at)}>{ago(f.failed_at)}</td>
-                                        <td>{isOpen && <Button small disabled={busy} onClick={() => act('retry', [f.id])}>Retry</Button>}</td>
+                                        <td>{isOpen && <Button manage small disabled={busy} onClick={() => act('retry', [f.id])}>Retry</Button>}</td>
                                     </tr>
                                 ))}
                             </tbody>

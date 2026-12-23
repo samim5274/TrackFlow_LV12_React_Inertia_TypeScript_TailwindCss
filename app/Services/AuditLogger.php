@@ -14,6 +14,8 @@ class AuditLogger
 
         AuditLog::create([
             'website_id' => $websiteId,
+            'user_id' => $request?->user()?->id,
+            'user_name' => $request?->user()?->name,
             'action' => $action,
             'subject_type' => $subject ? class_basename($subject) : null,
             'subject_id' => $subject?->getKey(),

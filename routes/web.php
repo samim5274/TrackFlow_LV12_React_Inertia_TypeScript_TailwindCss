@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccessController;
+use App\Http\Controllers\Dashboard\AccountController;
 use App\Http\Controllers\Dashboard\AnalyticsController;
 use App\Http\Controllers\Dashboard\ApiKeyController;
 use App\Http\Controllers\Dashboard\DocsController;
@@ -14,14 +15,25 @@ use App\Http\Controllers\Dashboard\QueueController;
 use App\Http\Controllers\Dashboard\RuleController;
 use App\Http\Controllers\Dashboard\SettingsController;
 use App\Http\Controllers\Dashboard\TestEventController;
+use App\Http\Controllers\Dashboard\UserController;
 use App\Http\Controllers\Dashboard\WebsiteController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\LoginController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('access', [AccessController::class, 'show'])->name('access.show');
 Route::post('access', [AccessController::class, 'store'])->middleware('throttle:access-key')->name('access.store');
 
-// There are no user accounts. Every route below is guarded by the access settings.
+// The network and access key are checked first, then the login once an account exists.
+Route::middleware('dashboard:network')->controller(LoginController::class)->group(function () {
+    Route::get('login', 'show')->name('login');
+    Route::post('login', 'store')->middleware('throttle:login')->name('login.store');
+    Route::get('login/code', 'code')->name('login.code');
+    Route::post('login/code', 'verify')->middleware('throttle:login')->name('login.verify');
+    Route::post('logout', 'destroy')->name('logout');
+});
+
+// Viewers may only read; EnsureDashboardAccess refuses every other method for them.
 Route::middleware('dashboard')->group(function () {
     Route::get('/', DashboardController::class)->name('dashboard');
     Route::post('access/leave', [AccessController::class, 'destroy'])->name('access.destroy');
@@ -81,7 +93,23 @@ Route::middleware('dashboard')->group(function () {
 
     Route::get('docs', DocsController::class)->name('docs');
 
-    Route::get('settings', [SettingsController::class, 'index'])->name('settings.index');
-    Route::put('settings/access', [SettingsController::class, 'updateAccess'])->name('settings.access');
-    Route::post('settings/access-key', [SettingsController::class, 'regenerateKey'])->name('settings.access-key');
+    Route::get('settings', [SettingsController::class, 'index'])->middleware('can:manage')->name('settings.index');
+
+    Route::controller(AccountController::class)->prefix('account')->name('account.')->group(function () {
+        Route::get('/', 'show')->name('show');
+        Route::middleware('throttle:account')->group(function () {
+            Route::put('password', 'password')->name('password');
+            Route::post('two-factor', 'startTwoFactor')->name('two-factor.start');
+            Route::put('two-factor', 'confirmTwoFactor')->name('two-factor.confirm');
+            Route::post('two-factor/recovery-codes', 'recoveryCodes')->name('two-factor.codes');
+            Route::delete('two-factor', 'stopTwoFactor')->name('two-factor.stop');
+        });
+    });
+
+    Route::middleware('can:own')->group(function () {
+        Route::put('settings/access', [SettingsController::class, 'updateAccess'])->name('settings.access');
+        Route::post('settings/access-key', [SettingsController::class, 'regenerateKey'])->name('settings.access-key');
+        Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::post('users/{user}/reset', [UserController::class, 'reset'])->name('users.reset');
+    });
 });

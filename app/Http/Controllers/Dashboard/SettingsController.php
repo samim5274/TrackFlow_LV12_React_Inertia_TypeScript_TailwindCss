@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Dashboard;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\DashboardAccessSetting;
+use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\Security\DashboardAccess;
 use Illuminate\Http\RedirectResponse;
@@ -35,6 +36,7 @@ class SettingsController extends Controller
                 'accept_api_keys' => $settings->accept_api_keys,
                 'your_ip' => $request->ip(),
             ],
+            'loginRequired' => User::loginRequired(),
             'system' => [
                 'Environment' => app()->environment().(config('app.debug') ? ' (debug on)' : ''),
                 'PHP' => PHP_VERSION,
@@ -49,7 +51,7 @@ class SettingsController extends Controller
             'debugWarning' => config('app.debug') && app()->isProduction(),
             'audit' => AuditLog::with('website:id,name')->latest('id')->paginate(20, pageName: 'audit_page')->withQueryString()->through(fn (AuditLog $a) => [
                 'id' => $a->id, 'action' => $a->action, 'subject' => trim("{$a->subject_type} {$a->subject_label}"), 'website' => $a->website?->name,
-                'ip' => $a->ip_address, 'changes' => $a->changes, 'at' => $a->created_at?->toIso8601String(),
+                'ip' => $a->ip_address, 'user' => $a->user_name, 'changes' => $a->changes, 'at' => $a->created_at?->toIso8601String(),
             ]),
         ]);
     }

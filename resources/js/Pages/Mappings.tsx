@@ -21,7 +21,7 @@ export default function Mappings({ filters, platforms, eventNames, defaults, pix
     const { apply, loading } = useFilters('/mappings', filters);
     const [editing, setEditing] = useState<Mapping | 'new' | null>(null);
     const [removing, setRemoving] = useState<Mapping | null>(null);
-    const add = <Button variant="primary" icon="plus" disabled={!websites.length} onClick={() => setEditing('new')}>Add mapping</Button>;
+    const add = <Button manage variant="primary" icon="plus" disabled={!websites.length} onClick={() => setEditing('new')}>Add mapping</Button>;
     return (
         <>
             <Head title="Event mapping" />
@@ -37,7 +37,7 @@ export default function Mappings({ filters, platforms, eventNames, defaults, pix
                             <td>{m.website}</td><td><PlatformTag platform={m.platform} />{m.pixel && <span className="block text-xs text-muted">{m.pixel} only</span>}</td>
                             <td className="text-sm">{m.conditions.length ? m.conditions.map((c, i) => <span key={i} className="block"><code className="text-xs">{c.field}</code> {OPERATORS[c.operator]} {c.value}</span>) : <span className="text-muted">Always</span>}</td>
                             <td>{m.is_enabled ? <Badge tone="good" icon="check">On</Badge> : <Badge icon="minus">Blocks event</Badge>}</td>
-                            <td><span className="flex justify-end gap-1.5"><Button small onClick={() => setEditing(m)}>Edit</Button><Button small variant="ghost" className="text-bad" onClick={() => setRemoving(m)}>Delete</Button></span></td>
+                            <td><span className="flex justify-end gap-1.5"><Button manage small onClick={() => setEditing(m)}>Edit</Button><Button manage small variant="ghost" className="text-bad" onClick={() => setRemoving(m)}>Delete</Button></span></td>
                         </tr>
                     ))}</tbody>
                 </table></div> : <EmptyState icon="shuffle" title="No custom mappings" action={websites.length ? add : undefined}>The defaults below apply. Google Ads always needs a mapping, because each conversion action stands for one goal.</EmptyState>}

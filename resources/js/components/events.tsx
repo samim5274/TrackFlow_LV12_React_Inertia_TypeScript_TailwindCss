@@ -134,10 +134,10 @@ export function EventDrawer({ id, onClose }: { id: string | null; onClose: () =>
                 ) : (
                     <>
                         <div className="mb-6 flex flex-wrap gap-2">
-                            {event.deliveries.some((d) => d.status === 'failed') && <Button small icon="refresh" variant="primary" busy={busy} onClick={() => act('retry')}>Retry failed</Button>}
-                            <Button small onClick={() => setConfirm('replay')}>Replay</Button>
+                            {event.deliveries.some((d) => d.status === 'failed') && <Button manage small icon="refresh" variant="primary" busy={busy} onClick={() => act('retry')}>Retry failed</Button>}
+                            <Button manage small onClick={() => setConfirm('replay')}>Replay</Button>
                             <CopyButton value={event.event_id} label="Copy event ID" />
-                            <Button small className="ml-auto text-bad" onClick={() => setConfirm('delete')}>Delete</Button>
+                            <Button manage small className="ml-auto text-bad" onClick={() => setConfirm('delete')}>Delete</Button>
                         </div>
                         <EventBody event={event} />
                     </>

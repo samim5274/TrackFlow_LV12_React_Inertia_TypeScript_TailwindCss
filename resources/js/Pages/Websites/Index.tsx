@@ -12,7 +12,7 @@ export default function Websites({ websites, filters, defaults }: { websites: Pa
     const { apply, loading } = useFilters('/websites', filters);
     const [adding, setAdding] = useState(false);
     const form = useForm({ name: '', url: '', description: '', ...defaults });
-    const add = <Button variant="primary" icon="plus" onClick={() => setAdding(true)}>Add website</Button>;
+    const add = <Button manage variant="primary" icon="plus" onClick={() => setAdding(true)}>Add website</Button>;
     return (
         <>
             <Head title="Websites" />

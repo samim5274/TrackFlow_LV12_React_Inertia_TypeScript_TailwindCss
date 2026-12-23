@@ -24,7 +24,7 @@ export default function Rules({ filters, rules, eventNames, pixels }: { filters:
     const { apply, loading } = useFilters('/rules', filters);
     const [editing, setEditing] = useState<Rule | 'new' | null>(null);
     const [removing, setRemoving] = useState<Rule | null>(null);
-    const add = <Button variant="primary" icon="plus" disabled={!websites.length} onClick={() => setEditing('new')}>Add rule</Button>;
+    const add = <Button manage variant="primary" icon="plus" disabled={!websites.length} onClick={() => setEditing('new')}>Add rule</Button>;
     return (
         <>
             <Head title="Tracking rules" />
@@ -32,7 +32,7 @@ export default function Rules({ filters, rules, eventNames, pixels }: { filters:
             <div className="mb-4"><WebsiteSelect value={filters.website_id} onChange={(v) => apply({ website_id: v ? Number(v) : null })} /></div>
             <div className={`card overflow-hidden transition-opacity ${loading ? 'opacity-60' : ''}`}>
                 {rules.data.length ? <div className="overflow-x-auto"><table className="table"><thead><tr><th>Rule</th><th>Event</th><th>Website</th><th>State</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{rules.data.map((r) => (
-                    <tr key={r.id}><td className="max-w-md"><span className="font-medium">{r.name}</span><span className="block text-muted break-words">{describe(r)}</span></td><td>{r.event_name}{r.value !== null && <span className="block text-xs text-muted">{r.value} {r.currency}</span>}</td><td>{r.website}</td><td>{r.is_enabled ? <Badge tone="good" icon="check">On</Badge> : <Badge icon="minus">Off</Badge>}</td><td><span className="flex justify-end gap-1.5"><a className="btn btn-secondary btn-sm" href={`/rules/${r.id}/preview`} target="_blank" rel="noreferrer">Preview on site</a><Button small onClick={() => setEditing(r)}>Edit</Button><Button small variant="ghost" className="text-bad" onClick={() => setRemoving(r)}>Delete</Button></span></td></tr>
+                    <tr key={r.id}><td className="max-w-md"><span className="font-medium">{r.name}</span><span className="block text-muted break-words">{describe(r)}</span></td><td>{r.event_name}{r.value !== null && <span className="block text-xs text-muted">{r.value} {r.currency}</span>}</td><td>{r.website}</td><td>{r.is_enabled ? <Badge tone="good" icon="check">On</Badge> : <Badge icon="minus">Off</Badge>}</td><td><span className="flex justify-end gap-1.5"><a className="btn btn-secondary btn-sm" href={`/rules/${r.id}/preview`} target="_blank" rel="noreferrer">Preview on site</a><Button manage small onClick={() => setEditing(r)}>Edit</Button><Button manage small variant="ghost" className="text-bad" onClick={() => setRemoving(r)}>Delete</Button></span></td></tr>
                 ))}</tbody></table></div> : <EmptyState icon="pointer" title="No rules yet" action={websites.length ? add : undefined}>For example, send Contact when someone clicks a phone link.</EmptyState>}
                 <Pagination page={rules} />
             </div>

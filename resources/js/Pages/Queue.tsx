@@ -41,7 +41,7 @@ export default function Queue({ status: s }: { status: Status }) {
                             <thead><tr><th>Job</th><th>Error</th><th>Failed</th><th><span className="sr-only">Actions</span></th></tr></thead>
                             <tbody>{s.failed_jobs.map((j) => (
                                 <tr key={j.uuid}><td className="font-medium">{j.name}<span className="block text-xs font-normal text-muted">{j.connection} · {j.queue}</span></td><td className="max-w-lg break-words">{j.error}</td><td className="whitespace-nowrap text-muted">{dateTime(j.failed_at)}</td>
-                                    <td><span className="flex gap-2"><Button small onClick={() => router.post(`/queue/failed/${j.uuid}/retry`, {}, { preserveScroll: true })}>Retry</Button><Button small variant="ghost" onClick={() => router.delete(`/queue/failed/${j.uuid}`, { preserveScroll: true })}>Remove</Button></span></td></tr>
+                                    <td><span className="flex gap-2"><Button manage small onClick={() => router.post(`/queue/failed/${j.uuid}/retry`, {}, { preserveScroll: true })}>Retry</Button><Button manage small variant="ghost" onClick={() => router.delete(`/queue/failed/${j.uuid}`, { preserveScroll: true })}>Remove</Button></span></td></tr>
                             ))}</tbody>
                         </table></div>
                     ) : <EmptyState icon="check" title="No failed jobs" />}

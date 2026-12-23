@@ -1,4 +1,4 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
 import { EventDrawer, EventTable } from '@/components/events';
 import { ByLabel, ByPlatform, EventsOverTime, Kpis } from '@/components/report';
@@ -37,7 +37,7 @@ export default function Show({ website, snippet, verificationFile, report, recen
         <>
             <Head title={website.name} />
             <PageHeader title={website.name} description={<a href={website.url} target="_blank" rel="noreferrer noopener" className="hover:underline">{website.domain}</a>}
-                actions={<>{website.is_active ? <Badge tone="good" icon="check">Active</Badge> : <Badge icon="minus">Inactive</Badge>}<Button small onClick={() => router.post(`/websites/${website.id}/toggle`, {}, { preserveScroll: true, preserveState: true })}>{website.is_active ? 'Deactivate' : 'Activate'}</Button></>} />
+                actions={<>{website.is_active ? <Badge tone="good" icon="check">Active</Badge> : <Badge icon="minus">Inactive</Badge>}<Button manage small onClick={() => router.post(`/websites/${website.id}/toggle`, {}, { preserveScroll: true, preserveState: true })}>{website.is_active ? 'Deactivate' : 'Activate'}</Button></>} />
             <div role="tablist" aria-label="Website sections" className="mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b"
                 onKeyDown={(e) => {
                     const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
@@ -103,6 +103,7 @@ function Install({ website, snippet }: { website: Website; snippet: string }) {
 }
 
 function Domains({ website, file }: { website: Website; file: string }) {
+    const { can } = usePage().props.app;
     const form = useForm({ host: '', include_subdomains: false });
     const [busy, setBusy] = useState<number | null>(null);
     return (
@@ -114,8 +115,8 @@ function Domains({ website, file }: { website: Website; file: string }) {
                             <div className="flex flex-wrap items-center justify-between gap-3">
                                 <span className="flex flex-wrap items-center gap-2 text-sm font-medium">{d.host}{d.is_primary && <Badge>Main</Badge>}{d.include_subdomains && <Badge>+ subdomains</Badge>}{d.verified_at ? <Badge tone="good" icon="check">Verified by {d.verification_method}</Badge> : <Badge>Not verified</Badge>}</span>
                                 <span className="flex gap-2">
-                                    <Button small icon="refresh" busy={busy === d.id} onClick={() => router.post(`/websites/${website.id}/domains/${d.id}/verify`, {}, { preserveScroll: true, preserveState: true, onStart: () => setBusy(d.id), onFinish: () => setBusy(null) })}>{d.verified_at ? 'Check again' : 'Verify'}</Button>
-                                    {!d.is_primary && <Button small variant="ghost" onClick={() => router.delete(`/websites/${website.id}/domains/${d.id}`, { preserveScroll: true, preserveState: true })}>Remove</Button>}
+                                    <Button manage small icon="refresh" busy={busy === d.id} onClick={() => router.post(`/websites/${website.id}/domains/${d.id}/verify`, {}, { preserveScroll: true, preserveState: true, onStart: () => setBusy(d.id), onFinish: () => setBusy(null) })}>{d.verified_at ? 'Check again' : 'Verify'}</Button>
+                                    {!d.is_primary && <Button manage small variant="ghost" onClick={() => router.delete(`/websites/${website.id}/domains/${d.id}`, { preserveScroll: true, preserveState: true })}>Remove</Button>}
                                 </span>
                             </div>
                             {d.last_error && <p className="field-error">{d.last_error}</p>}
@@ -130,11 +131,11 @@ function Domains({ website, file }: { website: Website; file: string }) {
                         </li>
                     ))}
                 </ul>
-                <form className="mt-4 flex flex-wrap items-end gap-3 border-t pt-5" onSubmit={(e) => { e.preventDefault(); form.post(`/websites/${website.id}/domains`, { preserveScroll: true, preserveState: true, onSuccess: () => form.reset() }); }}>
+                {can.manage && <form className="mt-4 flex flex-wrap items-end gap-3 border-t pt-5" onSubmit={(e) => { e.preventDefault(); form.post(`/websites/${website.id}/domains`, { preserveScroll: true, preserveState: true, onSuccess: () => form.reset() }); }}>
                     <Field label="Add a domain" error={form.errors.host} className="min-w-60 flex-1"><input className="input" required placeholder="checkout.example.com" value={form.data.host} onChange={(e) => form.setData('host', e.target.value)} /></Field>
                     <label className="flex min-h-[38px] items-center gap-2 text-sm"><input type="checkbox" checked={form.data.include_subdomains} onChange={(e) => form.setData('include_subdomains', e.target.checked)} />Include subdomains</label>
                     <Button type="submit" busy={form.processing}>Add domain</Button>
-                </form>
+                </form>}
             </Card>
         </div>
     );
@@ -156,6 +157,7 @@ function Settings({ website, section }: { website: Website; section: 'general' |
     );
     return (
         <form className="max-w-3xl space-y-5" onSubmit={(e) => { e.preventDefault(); form.put(`/websites/${website.id}`, { preserveScroll: true, preserveState: true, onSuccess: () => form.setDefaults() }); }}>
+            <fieldset disabled={!usePage().props.app.can.manage} className="min-w-0 space-y-5">
             {section === 'general' ? (
                 <>
                     <Group title="General"><div className="grid gap-4 sm:grid-cols-2">
@@ -205,6 +207,7 @@ function Settings({ website, section }: { website: Website; section: 'general' |
                     </div></Group>
                 </>
             )}
+            </fieldset>
             {Object.keys(errors).length > 0 && <Notice tone="bad">Not saved. Check the highlighted fields{Object.keys(errors).some((k) => section === 'general' ? k.startsWith('tracking') || k.startsWith('attribution') : !k.startsWith('tracking') && !k.startsWith('attribution')) ? ', including those on the other settings tab' : ''}.</Notice>}
             <div className="sticky bottom-0 -mx-1 flex justify-end gap-2 bg-plane/90 px-1 py-3"><Button type="submit" variant="primary" busy={form.processing} disabled={!form.isDirty}>Save changes</Button></div>
         </form>
@@ -257,28 +260,29 @@ const ABILITIES: Record<string, string> = { 'events:write': 'Send events', 'even
 function Keys({ website }: { website: Website }) {
     const [confirm, setConfirm] = useState<'public' | 'secret' | number | null>(null);
     const [busy, setBusy] = useState(false);
+    const { can } = usePage().props.app;
     const form = useForm({ name: '', abilities: ['events:write'], expires_at: '' });
     const done = { preserveScroll: true, preserveState: true, onStart: () => setBusy(true), onFinish: () => { setBusy(false); setConfirm(null); } };
     return (
         <div className="max-w-3xl space-y-5">
             <Card title="Website identifiers">
                 <dl className="divide-y text-sm">
-                    <div className="flex flex-wrap items-center justify-between gap-3 pb-4"><div className="min-w-0"><dt className="font-medium">Public ID</dt><dd className="font-mono text-xs break-all text-muted">{website.public_id}</dd><dd className="mt-1 text-muted">Appears in the snippet. It is not a secret.</dd></div><span className="flex gap-2"><CopyButton value={website.public_id} /><Button small onClick={() => setConfirm('public')}>Regenerate</Button></span></div>
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-4"><div><dt className="font-medium">Secret key</dt><dd className="font-mono text-xs text-muted">••••••••{website.secret_last_four}</dd><dd className="mt-1 text-muted">For your server only. Only a hash is stored{website.secret_rotated_at && `; created ${dateTime(website.secret_rotated_at)}`}.</dd></div><Button small onClick={() => setConfirm('secret')}>Regenerate</Button></div>
+                    <div className="flex flex-wrap items-center justify-between gap-3 pb-4"><div className="min-w-0"><dt className="font-medium">Public ID</dt><dd className="font-mono text-xs break-all text-muted">{website.public_id}</dd><dd className="mt-1 text-muted">Appears in the snippet. It is not a secret.</dd></div><span className="flex gap-2"><CopyButton value={website.public_id} /><Button manage small onClick={() => setConfirm('public')}>Regenerate</Button></span></div>
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-4"><div><dt className="font-medium">Secret key</dt><dd className="font-mono text-xs text-muted">••••••••{website.secret_last_four}</dd><dd className="mt-1 text-muted">For your server only. Only a hash is stored{website.secret_rotated_at && `; created ${dateTime(website.secret_rotated_at)}`}.</dd></div><Button manage small onClick={() => setConfirm('secret')}>Regenerate</Button></div>
                 </dl>
             </Card>
             <Card title="API keys" description="Separate keys for each system, so you can revoke one without touching the others.">
                 {website.api_keys.length > 0 && <ul className="mb-5 divide-y text-sm">{website.api_keys.map((k) => (
-                    <li key={k.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="font-medium">{k.name} <span className="font-mono text-xs font-normal text-muted">••••{k.last_four}</span></p><p className="text-muted">{k.abilities.map((a) => ABILITIES[a] ?? a).join(', ')} · used {ago(k.last_used_at)}{k.expires_at && ` · expires ${dateTime(k.expires_at)}`}</p></div>{k.usable ? <Button small onClick={() => setConfirm(k.id)}>Revoke</Button> : <Badge>Revoked or expired</Badge>}</li>
+                    <li key={k.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="font-medium">{k.name} <span className="font-mono text-xs font-normal text-muted">••••{k.last_four}</span></p><p className="text-muted">{k.abilities.map((a) => ABILITIES[a] ?? a).join(', ')} · used {ago(k.last_used_at)}{k.expires_at && ` · expires ${dateTime(k.expires_at)}`}</p></div>{k.usable ? <Button manage small onClick={() => setConfirm(k.id)}>Revoke</Button> : <Badge>Revoked or expired</Badge>}</li>
                 ))}</ul>}
-                <form className="space-y-4 border-t pt-5" onSubmit={(e) => { e.preventDefault(); form.post(`/websites/${website.id}/api-keys`, { preserveScroll: true, preserveState: true, onSuccess: () => form.reset() }); }}>
+                {can.manage && <form className="space-y-4 border-t pt-5" onSubmit={(e) => { e.preventDefault(); form.post(`/websites/${website.id}/api-keys`, { preserveScroll: true, preserveState: true, onSuccess: () => form.reset() }); }}>
                     <div className="grid gap-4 sm:grid-cols-2">
                         <Field label="Key name" error={form.errors.name}><input className="input" required placeholder="Shop backend" value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} /></Field>
                         <Field label="Expires" optional error={form.errors.expires_at}><input type="date" className="input" value={form.data.expires_at} onChange={(e) => form.setData('expires_at', e.target.value)} /></Field>
                     </div>
                     <fieldset><legend className="label">Permissions</legend><div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">{Object.entries(ABILITIES).map(([key, label]) => <label key={key} className="flex items-center gap-2"><input type="checkbox" checked={form.data.abilities.includes(key)} onChange={(e) => form.setData('abilities', e.target.checked ? [...form.data.abilities, key] : form.data.abilities.filter((a) => a !== key))} />{label}</label>)}</div>{form.errors.abilities && <p className="field-error">{form.errors.abilities}</p>}</fieldset>
                     <Button type="submit" busy={form.processing}>Create key</Button>
-                </form>
+                </form>}
             </Card>
             <Confirm open={confirm === 'public'} onClose={() => setConfirm(null)} busy={busy} action="Regenerate" title="Replace the public ID?" onConfirm={() => router.post(`/websites/${website.id}/public-id`, {}, done)}>Tracking stops at once on every page that still has the old snippet.</Confirm>
             <Confirm open={confirm === 'secret'} onClose={() => setConfirm(null)} busy={busy} action="Regenerate" title="Replace the secret key?" onConfirm={() => router.post(`/websites/${website.id}/secret`, {}, done)}>Servers that use the old key are refused at once.</Confirm>
@@ -291,7 +295,7 @@ function Danger({ website }: { website: Website }) {
     const [open, setOpen] = useState(false);
     const form = useForm({ confirm: '' });
     return (
-        <Card title="Delete website" className="mt-5 max-w-3xl" description="Removes the website with all of its events, rules, mappings and keys. Pixels and integrations are kept." actions={<Button className="text-bad" onClick={() => setOpen(true)}>Delete website</Button>}>
+        <Card title="Delete website" className="mt-5 max-w-3xl" description="Removes the website with all of its events, rules, mappings and keys. Pixels and integrations are kept." actions={<Button manage className="text-bad" onClick={() => setOpen(true)}>Delete website</Button>}>
             <Confirm open={open} onClose={() => setOpen(false)} title={`Delete ${website.name}?`} busy={form.processing} disabled={form.data.confirm !== website.domain} onConfirm={() => form.delete(`/websites/${website.id}`)}>
                 <p className="mb-4">This cannot be undone.</p>
                 <Field label={`Type ${website.domain} to confirm`} error={form.errors.confirm}><input className="input" autoComplete="off" value={form.data.confirm} onChange={(e) => form.setData('confirm', e.target.value)} /></Field>

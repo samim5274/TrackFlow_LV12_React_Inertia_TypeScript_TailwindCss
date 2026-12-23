@@ -19,7 +19,7 @@ export default function Integrations({ integrations, platforms }: { integrations
     const [errors, setErrors] = useState<Integration | null>(null);
     const [busy, setBusy] = useState<string | null>(null);
     const post = (i: Integration, action: string) => router.post(`/integrations/${i.id}/${action}`, {}, { preserveScroll: true, preserveState: true, onStart: () => setBusy(`${i.id}${action}`), onFinish: () => setBusy(null) });
-    const add = <Button variant="primary" icon="plus" onClick={() => setEditing('new')}>Add integration</Button>;
+    const add = <Button manage variant="primary" icon="plus" onClick={() => setEditing('new')}>Add integration</Button>;
     return (
         <>
             <Head title="Integrations" />
@@ -40,7 +40,7 @@ export default function Integrations({ integrations, platforms }: { integrations
                                 </dl>
                                 {i.last_connection_message && i.last_connection_status !== 'ok' && <p className="mt-3 text-sm break-words text-muted">{i.last_connection_message}</p>}
                                 {i.pixels_count === 0 && <div className="mt-3"><Notice>Nothing is sent yet. <Link href="/pixels" className="font-medium text-brand hover:underline">Add a pixel</Link> to this account.</Notice></div>}
-                                <div className="mt-auto flex flex-wrap gap-2 pt-5"><Button small icon="refresh" busy={busy === `${i.id}test`} onClick={() => post(i, 'test')}>Test connection</Button><Button small onClick={() => setEditing(i)}>Edit</Button><Button small busy={busy === `${i.id}toggle`} onClick={() => post(i, 'toggle')}>{i.is_active ? 'Disable' : 'Enable'}</Button><Button small variant="ghost" className="ml-auto text-bad" onClick={() => setRemoving(i)}>Delete</Button></div>
+                                <div className="mt-auto flex flex-wrap gap-2 pt-5"><Button manage small icon="refresh" busy={busy === `${i.id}test`} onClick={() => post(i, 'test')}>Test connection</Button><Button manage small onClick={() => setEditing(i)}>Edit</Button><Button manage small busy={busy === `${i.id}toggle`} onClick={() => post(i, 'toggle')}>{i.is_active ? 'Disable' : 'Enable'}</Button><Button manage small variant="ghost" className="ml-auto text-bad" onClick={() => setRemoving(i)}>Delete</Button></div>
                             </li>
                         );
                     })}

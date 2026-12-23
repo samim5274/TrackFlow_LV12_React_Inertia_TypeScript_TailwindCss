@@ -20,7 +20,7 @@ export default function Logs({ filters, events, eventNames }: { filters: Filters
         <>
             <Head title="Event logs" />
             <PageHeader title="Event logs" description="Every event received, with what each platform answered. Personal data is masked."
-                actions={<><a href={`/logs/export${query ? `?${query}` : ''}`} className="btn btn-secondary"><Icon name="download" />Export CSV</a><Button onClick={() => setPrune(true)}>Apply retention</Button></>} />
+                actions={<><a href={`/logs/export${query ? `?${query}` : ''}`} className="btn btn-secondary"><Icon name="download" />Export CSV</a><Button manage onClick={() => setPrune(true)}>Apply retention</Button></>} />
             <div className="mb-4 flex flex-wrap items-center gap-2">
                 <SearchBox value={filters.search} onSearch={(search) => apply({ search })} placeholder="Event ID or name starts with" />
                 <WebsiteSelect value={filters.website_id} onChange={(website_id) => apply({ website_id })} />

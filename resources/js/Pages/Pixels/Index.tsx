@@ -17,7 +17,7 @@ export default function Pixels({ pixels, integrations, platforms }: { pixels: Pi
     const [search, setSearch] = useState('');
     const rows = pixels.filter((p) => (!platform || p.platform === platform) && `${p.name} ${p.external_id}`.toLowerCase().includes(search.toLowerCase()));
     const post = (p: Pixel, action: string) => router.post(`/pixels/${p.id}/${action}`, {}, { preserveScroll: true, preserveState: true, onStart: () => setBusy(`${p.id}${action}`), onFinish: () => setBusy(null) });
-    const add = integrations.length ? <Button variant="primary" icon="plus" onClick={() => setEditing('new')}>Add pixel</Button> : <Link href="/integrations" className="btn btn-primary">Connect a platform first</Link>;
+    const add = integrations.length ? <Button manage variant="primary" icon="plus" onClick={() => setEditing('new')}>Add pixel</Button> : <Link href="/integrations" className="btn btn-primary">Connect a platform first</Link>;
     return (
         <>
             <Head title="Pixels & credentials" />
@@ -35,7 +35,7 @@ export default function Pixels({ pixels, integrations, platforms }: { pixels: Pi
                                 <td>{p.mode === 'test' ? <Badge tone="warn">Test</Badge> : <Badge>Production</Badge>}</td>
                                 <td className="whitespace-nowrap text-muted">{ago(p.last_event_at)}</td>
                                 <td><Switch label={`${p.name} enabled`} checked={p.is_active} disabled={busy === `${p.id}toggle`} onChange={() => post(p, 'toggle')} /></td>
-                                <td><span className="flex justify-end gap-1.5"><Button small busy={busy === `${p.id}test`} onClick={() => post(p, 'test')}>Test</Button><Button small onClick={() => setEditing(p)}>Edit</Button><Button small variant="ghost" className="text-bad" onClick={() => setRemoving(p)}>Delete</Button></span></td>
+                                <td><span className="flex justify-end gap-1.5"><Button manage small busy={busy === `${p.id}test`} onClick={() => post(p, 'test')}>Test</Button><Button manage small onClick={() => setEditing(p)}>Edit</Button><Button manage small variant="ghost" className="text-bad" onClick={() => setRemoving(p)}>Delete</Button></span></td>
                             </tr>
                         ))}</tbody>
                     </table>

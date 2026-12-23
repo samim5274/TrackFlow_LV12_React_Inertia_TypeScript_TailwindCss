@@ -2,9 +2,9 @@ import { Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Toast } from '@/types';
 import { Icon, type IconName } from './icons';
-import { Badge, Button, CopyButton, Dialog } from './ui';
+import { Badge, Button, CopyButton, Dialog, Notice } from './ui';
 
-const NAV: { heading: string; items: { href: string; label: string; icon: IconName }[] }[] = [
+const NAV: { heading: string; items: { href: string; label: string; icon: IconName; need?: 'manage' | 'own' }[] }[] = [
     { heading: 'Monitor', items: [
         { href: '/', label: 'Overview', icon: 'overview' },
         { href: '/analytics', label: 'Analytics', icon: 'chart' },
@@ -23,7 +23,8 @@ const NAV: { heading: string; items: { href: string; label: string; icon: IconNa
     ] },
     { heading: 'System', items: [
         { href: '/docs', label: 'API documentation', icon: 'book' },
-        { href: '/settings', label: 'Settings', icon: 'settings' },
+        { href: '/settings', label: 'Settings', icon: 'settings', need: 'manage' },
+        { href: '/users', label: 'Users', icon: 'users', need: 'own' },
     ] },
 ];
 
@@ -36,7 +37,7 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
                 <div key={group.heading}>
                     <p className="mb-1.5 px-3 text-xs text-muted">{group.heading}</p>
                     <ul className="space-y-0.5">
-                        {group.items.map((item) => {
+                        {group.items.filter((item) => !item.need || props.app.can[item.need]).map((item) => {
                             const active = item.href === '/' ? path === '/' : path.startsWith(item.href);
                             return (
                                 <li key={item.href}>
@@ -53,6 +54,16 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
                 </div>
             ))}
         </nav>
+    );
+}
+
+function UserMenu({ onNavigate }: { onNavigate?: () => void }) {
+    const user = usePage().props.app.user!;
+    return (
+        <div className="flex items-center justify-between gap-2 border-t px-4 py-3 text-sm">
+            <Link href="/account" onClick={onNavigate} className="min-w-0 hover:underline"><span className="block truncate font-medium">{user.name}</span><span className="block text-xs text-muted">My account</span></Link>
+            <Button variant="ghost" small onClick={() => router.post('/logout')}>Sign out</Button>
+        </div>
     );
 }
 
@@ -125,8 +136,9 @@ export default function Layout({ children }: { children: ReactNode }) {
             <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r bg-surface lg:flex">
                 <div className="px-5 py-5"><Brand /></div>
                 <div className="flex-1 overflow-y-auto px-2 pb-4"><Nav /></div>
+                {app.user && <UserMenu />}
                 <div className="flex items-center justify-between border-t px-4 py-3">
-                    <Link href="/settings" className="flex items-center gap-1.5 text-xs text-muted hover:text-ink">
+                    <Link href={app.can.manage ? '/settings' : '/'} className="flex items-center gap-1.5 text-xs text-muted hover:text-ink">
                         <Icon name={app.access_mode === 'public' && !app.access_key_enabled ? 'alert' : 'lock'} className="size-3.5" />{access}
                     </Link>
                     <span className="flex">
@@ -139,8 +151,8 @@ export default function Layout({ children }: { children: ReactNode }) {
                 <Brand />
                 <span className="flex"><ThemeButton /><Button variant="ghost" small aria-label="Open menu" onClick={() => setMenu(true)}><Icon name="menu" className="size-5" /></Button></span>
             </div>
-            <Dialog open={menu} onClose={() => setMenu(false)} title="Menu" side><Nav onNavigate={() => setMenu(false)} /></Dialog>
-            <main id="main" className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">{children}</main>
+            <Dialog open={menu} onClose={() => setMenu(false)} title="Menu" side><Nav onNavigate={() => setMenu(false)} />{app.user && <div className="mt-6"><UserMenu onNavigate={() => setMenu(false)} /></div>}</Dialog>
+            <main id="main" className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">{!app.can.manage && !app.user?.must_change_password && <div className="mb-5"><Notice>You are signed in as a viewer: you can look, but not change anything.</Notice></div>}{children}</main>
             <Toasts />
             <SecretDialog />
         </div>
