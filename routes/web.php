@@ -66,6 +66,7 @@ Route::middleware('dashboard')->group(function () {
 
     Route::post('mappings/preview', [MappingController::class, 'preview'])->name('mappings.preview');
     Route::resource('mappings', MappingController::class)->only(['index', 'store', 'update', 'destroy']);
+    Route::get('rules/{rule}/preview', [RuleController::class, 'preview'])->name('rules.preview');
     Route::resource('rules', RuleController::class)->only(['index', 'store', 'update', 'destroy']);
 
     Route::get('analytics', AnalyticsController::class)->name('analytics');

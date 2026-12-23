@@ -6,7 +6,8 @@
         "build": "npm run build:sdk && vite build",
         "build:sdk": "esbuild resources/sdk/tracker.js --minify --target=es2018 --outfile=public/tracker.js",
         "dev": "vite",
-        "typecheck": "tsc --noEmit"
+        "typecheck": "tsc --noEmit",
+        "test:sdk": "npm run build:sdk && node --test tests/sdk/tracker.test.mjs"
     },
     "devDependencies": {
         "@tailwindcss/vite": "^4.3.5",

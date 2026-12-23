@@ -35,6 +35,7 @@ class PixelController extends Controller
                 'mode' => $p->mode,
                 'has_test_code' => (bool) $p->test_event_code,
                 'is_active' => $p->is_active,
+                'settings' => $p->settings ?? [],
                 'last_event_at' => $p->last_event_at?->toIso8601String(),
                 'websites' => $p->websites->map(fn ($w) => ['id' => $w->id, 'name' => $w->name]),
             ]),

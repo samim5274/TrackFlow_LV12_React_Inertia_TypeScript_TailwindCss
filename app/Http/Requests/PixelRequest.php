@@ -5,6 +5,8 @@ namespace App\Http\Requests;
 use App\Models\Integration;
 use App\Models\TrackingPixel;
 use App\Services\Security\WebhookUrlGuard;
+use App\Services\Tracking\Adapters\WebhookAdapter;
+use App\Services\Tracking\Adapters\WebhookTemplate;
 use App\Services\Tracking\ProviderRegistry;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -26,6 +28,9 @@ class PixelRequest extends FormRequest
             'clear_test_event_code' => ['boolean'],
             'is_active' => ['boolean'],
             'website_ids' => ['array'],
+            'settings' => ['array:send_ip,send_user_agent,method,timeout,template'],
+            'settings.send_ip' => ['boolean'],
+            'settings.send_user_agent' => ['boolean'],
             'website_ids.*' => ['integer', 'distinct', 'exists:websites,id'],
         ];
         if (! $integration) {
@@ -35,6 +40,15 @@ class PixelRequest extends FormRequest
         $field = app(ProviderRegistry::class)->for($integration->platform)->pixelField();
         $rules['external_id'][] = 'regex:'.$field['pattern'];
         $rules['external_id'][] = Rule::unique('tracking_pixels')->where('integration_id', $integration->id)->ignore($pixel);
+
+        $only = $integration->platform === 'webhook' ? 'nullable' : 'prohibited';
+        $rules['settings.method'] = [$only, Rule::in(WebhookAdapter::METHODS)];
+        $rules['settings.timeout'] = [$only, 'integer', 'between:1,'.WebhookAdapter::MAX_TIMEOUT];
+        $rules['settings.template'] = [$only, 'string', 'max:10000', function ($attribute, $value, $fail) {
+            if ($error = WebhookTemplate::error((string) $value)) {
+                $fail($error);
+            }
+        }];
 
         if ($integration->platform === 'webhook') {
             $rules['external_id'][] = function ($attribute, $value, $fail) {

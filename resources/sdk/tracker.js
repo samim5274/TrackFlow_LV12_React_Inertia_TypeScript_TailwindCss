@@ -6,8 +6,9 @@
     var siteId = script && script.getAttribute('data-site-id');
     if (!siteId || (window.TrackFlow && window.TrackFlow.version)) return;
 
-    var VERSION = '1.0.0';
+    var VERSION = '1.1.0';
     var API = script.src.replace(/\/tracker\.js.*$/, '') + '/api/v1';
+    var CLICK_IDS = ['fbp', 'fbc', 'ttp', 'ttclid', 'gclid', 'gbraid', 'wbraid', 'sc_click_id', 'sc_cookie1'];
     var CLICK_PARAMS = { fbclid: 1, gclid: 1, gbraid: 1, wbraid: 1, ttclid: 1, ScCid: 1 };
     var MAX_ATTEMPTS = 5;
     var MAX_HELD = 50;
@@ -23,6 +24,8 @@
     var firedRules = {};
     var observer = null;
     var consent = readConsent();
+    var preview = readPreview();
+    var banner = null;
 
     // ---- helpers ----------------------------------------------------------
 
@@ -79,7 +82,55 @@
     }
 
     function setting(name) {
-        return local[name] !== undefined ? local[name] : config && config.auto[name];
+        // Healthcare privacy mode cannot be loosened from the page.
+        return local[name] !== undefined && !strict() ? local[name] : config && config.auto[name];
+    }
+
+    // ---- privacy ----------------------------------------------------------
+
+    function strict() {
+        return (config && config.privacy && config.privacy.strict) || null;
+    }
+
+    function decode(text) {
+        try { text = decodeURIComponent(text); } catch (e) { /* keep as it is */ }
+        return text.toLowerCase();
+    }
+
+    /** Same rules as PrivacyPolicy::urlMatches() on the server. */
+    function matchesPattern(url, type, pattern) {
+        pattern = decode(pattern.trim());
+        if (!pattern) return false;
+        var full = decode(url.split('#')[0]).replace(/^(https?:\/\/[^/?]+)(?=\?|$)/, '$1/');
+        var query = full.replace(/^https?:\/\/[^/]+/, '');
+        var all = [full, query, query.split('?')[0]];
+        var slash = function (v) { return v.length > 1 ? v.replace(/\/+$/, '') : v; };
+        if (type === 'exact') return all.map(slash).indexOf(slash(pattern)) !== -1;
+        if (type === 'prefix') return query.indexOf(pattern) === 0 || full.indexOf(pattern) === 0;
+        if (type === 'contains') return full.indexOf(pattern) !== -1;
+        if (type !== 'wildcard') return false;
+        var regex = new RegExp('^' + pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[\\s\\S]*') + '$');
+        return all.some(function (v) { return regex.test(v); });
+    }
+
+    function excluded(url) {
+        return !!url && ((config.privacy && config.privacy.exclude) || []).some(function (rule) { return matchesPattern(url, rule[0], rule[1]); });
+    }
+
+    /** Leaves out what healthcare mode forbids, so it never leaves the browser. */
+    function restrict(item) {
+        var rules = strict();
+        var parts = item.event_source_url.match(/^(https?:\/\/[^/?]+)([^?]*)/) || ['', '', ''];
+        var allowed = rules.paths.some(function (path) { return matchesPattern(item.event_source_url, path.indexOf('*') === -1 ? 'exact' : 'wildcard', path); });
+        item.event_source_url = parts[1] + (allowed ? parts[2] || '/' : '/');
+        item.custom_data = pick(item.custom_data, rules.keys);
+        item.context = pick(item.context, ['rule_id', 'sdk_version']);
+    }
+
+    function pick(object, keys) {
+        var out = {};
+        (keys || []).forEach(function (key) { if (object[key] !== undefined) out[key] = object[key]; });
+        return out;
     }
 
     // ---- consent ----------------------------------------------------------
@@ -180,23 +231,38 @@
         return item.event_id;
     }
 
+    /** Why the dashboard settings keep this event from being sent, or null. */
+    function refusal(item) {
+        if (config.disabled_events.indexOf(item.event_name) !== -1) return 'disabled in dashboard';
+        if (strict() && strict().events.indexOf(item.event_name) === -1) return 'not allowed in healthcare privacy mode';
+        return excluded(item.event_source_url) ? 'excluded page' : null;
+    }
+
     function accept(item) {
+        if (preview && config) return showPreview(item);
         var state = config ? consentState() : 'hold';
         if (state === 'drop') return log('not sent: consent denied', item.event_name);
         if (state === 'hold') {
             if (held.length < MAX_HELD) held.push(item);
             return;
         }
-        if (config.disabled_events.indexOf(item.event_name) !== -1) return log('disabled in dashboard', item.event_name);
+        var refused = refusal(item);
+        if (refused) return log('not sent: ' + refused, item.event_name);
 
         // Identity is read only once consent allows it.
-        var attr = attribution();
-        item.user_data = userData(attr);
-        item.context = compact(Object.assign(item.context, {
-            client_id: identifier('_tf_cid', 390),
-            session_id: identifier('_tf_sid', 1 / 48),
-            utm: attr && attr.utm
-        }));
+        if (strict()) {
+            restrict(item);
+            item.user_data = strict().click_ids ? pick(userData(currentTouch()), CLICK_IDS) : {};
+        } else {
+            var attr = attribution();
+            item.user_data = userData(attr);
+            if (excluded(item.context.referrer)) delete item.context.referrer;
+            item.context = compact(Object.assign(item.context, {
+                client_id: identifier('_tf_cid', 390),
+                session_id: identifier('_tf_sid', 1 / 48),
+                utm: attr && attr.utm
+            }));
+        }
         if (consent.marketing !== undefined || consent.analytics !== undefined) {
             item.consent = compact({ marketing: consent.marketing, analytics: consent.analytics });
         }
@@ -231,7 +297,8 @@
             if (!response.ok) response.text().then(function (text) { log('rejected', response.status, text); });
         }).catch(function (error) {
             batch.forEach(function (entry) { entry.attempts++; });
-            batch = batch.filter(function (entry) { return entry.attempts < MAX_ATTEMPTS; });
+            // Consent may have been withdrawn while the request was running.
+            batch = consentState() === 'drop' ? [] : batch.filter(function (entry) { return entry.attempts < MAX_ATTEMPTS; });
             outbox = batch.concat(outbox);
             log('will retry', error.message);
             return batch.length ? Math.min(60000, 1000 * Math.pow(3, batch[0].attempts - 1)) * (1 + Math.random() * 0.3) : 0;
@@ -321,6 +388,10 @@
 
     function onClick(event) {
         var target = event.target && event.target.closest ? event.target : null;
+        if (target && target.closest('[data-tf-consent]')) {
+            event.preventDefault();
+            return api.showConsent();
+        }
         if (!target || target.closest('[data-tf-ignore]')) return;
 
         var tagged = target.closest('[data-tf-event]');
@@ -343,12 +414,17 @@
     }
 
     function urlMatches(rule) {
+        return [{ operator: rule.url_operator, value: rule.url_value }].concat(rule.url_conditions || []).every(urlCondition);
+    }
+
+    function urlCondition(condition) {
         var url = location.href.split('#')[0];
         var path = location.pathname + location.search;
-        var value = rule.url_value || '';
-        switch (rule.url_operator) {
+        var value = condition.value || '';
+        switch (condition.operator) {
             case 'equals': return url === value || path === value || location.pathname === value;
             case 'contains': return url.indexOf(value) !== -1;
+            case 'not_contains': return url.indexOf(value) === -1;
             case 'starts_with': return url.indexOf(value) === 0 || path.indexOf(value) === 0;
             case 'ends_with': return url.slice(-value.length) === value || location.pathname.slice(-value.length) === value;
             default: return true;
@@ -361,13 +437,15 @@
 
     function runRules(type, target) {
         if (!config) return;
+        var stopped = false; // Rules arrive in priority order.
         config.rules.forEach(function (rule) {
-            if (rule.trigger_type !== type || !urlMatches(rule)) return;
+            if (stopped || rule.trigger_type !== type || !urlMatches(rule)) return;
             var element = target;
             if (rule.selector) {
                 element = target ? find(rule.selector, target) : find(rule.selector, document);
                 if (!element) return;
             }
+            stopped = !!rule.stop_others;
             fire(rule, element);
         });
     }
@@ -422,12 +500,162 @@
             entries.forEach(function (entry) {
                 if (!entry.isIntersecting) return;
                 observer.unobserve(entry.target);
-                rules.forEach(function (rule) { if (entry.target.matches(rule.selector)) fire(rule, entry.target); });
+                var stopped = false;
+                rules.forEach(function (rule) {
+                    if (stopped || !entry.target.matches(rule.selector)) return;
+                    stopped = !!rule.stop_others;
+                    fire(rule, entry.target);
+                });
             });
         }), { threshold: 0.5 });
         rules.forEach(function (rule) {
             try { document.querySelectorAll(rule.selector).forEach(function (node) { observer.observe(node); }); } catch (e) { log('invalid selector', rule.selector); }
         });
+    }
+
+    // ---- consent banner and rule preview ------------------------------------
+
+    var TEXT = {
+        en: {
+            title: 'Privacy choices', accept: 'Accept', reject: 'Reject', policy: 'Privacy policy', change: 'Privacy choices',
+            body: 'With your permission we measure how this website and its ads perform. If you reject, the website works just the same.'
+        },
+        bn: {
+            title: 'গোপনীয়তার পছন্দ', accept: 'সম্মতি দিন', reject: 'প্রত্যাখ্যান করুন', policy: 'গোপনীয়তা নীতি', change: 'গোপনীয়তার পছন্দ',
+            body: 'আপনার অনুমতি পেলে আমরা এই ওয়েবসাইট ও এর বিজ্ঞাপনের ফলাফল মাপি। প্রত্যাখ্যান করলেও ওয়েবসাইট একইভাবে চলবে।'
+        }
+    };
+
+    function element(tag, style, text) {
+        var node = document.createElement(tag);
+        // Set through the DOM, so a strict Content-Security-Policy does not block it.
+        Object.keys(style || {}).forEach(function (key) { node.style[key] = style[key]; });
+        if (text) node.textContent = text;
+        return node;
+    }
+
+    /** A shadow root keeps the page's styles out and ours in. */
+    function mount(style) {
+        var host = element('div', Object.assign({ position: 'fixed', zIndex: '2147483000' }, style));
+        host.setAttribute('data-tf-ignore', '');
+        document.body.appendChild(host);
+        return { host: host, root: host.attachShadow ? host.attachShadow({ mode: 'open' }) : host };
+    }
+
+    function unmountBanner() {
+        if (banner && banner.host.parentNode) banner.host.parentNode.removeChild(banner.host);
+        banner = null;
+    }
+
+    function language() {
+        var chosen = config.banner.language;
+        if (chosen === 'bn' || chosen === 'en') return chosen;
+        return /^bn/i.test(document.documentElement.lang || navigator.language || '') ? 'bn' : 'en';
+    }
+
+    /** Opens when no choice is stored, or when the visitor asks to change it. */
+    function showBanner(reopened) {
+        if (!config || !config.banner || !document.body) return;
+        unmountBanner();
+        var text = TEXT[language()];
+        var before = document.activeElement;
+        banner = mount({ left: '0', right: '0', bottom: '0' });
+        banner.host.lang = language();
+        var box = element('section', {
+            boxSizing: 'border-box', maxWidth: '720px', margin: '0 auto', padding: '16px 20px', background: '#ffffff', color: '#1f2937',
+            border: '1px solid #6b7280', borderBottom: '0', borderRadius: '12px 12px 0 0', font: '16px/1.5 system-ui, sans-serif', textAlign: 'left'
+        });
+        box.setAttribute('role', 'dialog');
+        box.setAttribute('aria-label', text.title);
+        box.setAttribute('aria-describedby', 'tf-text');
+        box.tabIndex = -1;
+        box.style.outline = 'none';
+        var body = element('p', { margin: '0 0 12px' }, text.body);
+        body.id = 'tf-text';
+        if (/^https?:\/\//i.test(config.banner.privacy_url || '')) {
+            var link = element('a', { color: '#1d4ed8', marginInlineStart: '6px' }, text.policy);
+            link.href = config.banner.privacy_url;
+            body.appendChild(link);
+        }
+        var row = element('div', { display: 'flex', flexWrap: 'wrap', gap: '12px' });
+        // Same size, colour and weight: neither answer is favoured.
+        [['reject', 'denied'], ['accept', 'granted']].forEach(function (choice) {
+            var button = element('button', {
+                flex: '1 1 140px', minHeight: '44px', padding: '10px 16px', font: 'inherit', fontWeight: '600', cursor: 'pointer',
+                background: '#1f2937', color: '#ffffff', border: '1px solid #1f2937', borderRadius: '8px'
+            }, text[choice[0]]);
+            button.type = 'button';
+            button.setAttribute('data-choice', choice[1]);
+            button.addEventListener('click', safe(function () {
+                api.consent(choice[1]);
+                if (reopened && before && before.focus) before.focus();
+            }));
+            row.appendChild(button);
+        });
+        box.appendChild(body);
+        box.appendChild(row);
+        banner.root.appendChild(box);
+        // The page keeps focus on arrival; a visitor who asked for the dialog is taken to it.
+        if (reopened) box.focus();
+    }
+
+    /** A small button for changing the choice, unless the page has its own [data-tf-consent] control. */
+    function showChangeButton() {
+        if (!config || !config.banner || !document.body) return;
+        unmountBanner();
+        if (document.querySelector('[data-tf-consent]')) return;
+        banner = mount({ left: '12px', bottom: '12px' });
+        banner.host.lang = language();
+        var button = element('button', {
+            padding: '8px 12px', minHeight: '36px', font: '13px/1.4 system-ui, sans-serif', cursor: 'pointer',
+            background: '#ffffff', color: '#1f2937', border: '1px solid #6b7280', borderRadius: '8px'
+        }, TEXT[language()].change);
+        button.type = 'button';
+        button.addEventListener('click', safe(function () { showBanner(true); }));
+        banner.root.appendChild(button);
+    }
+
+    /** The dashboard's "Preview on site" link puts a short-lived token in the URL fragment. */
+    function readPreview() {
+        try {
+            var match = location.hash.match(/tf-preview=([\w.-]+)/);
+            if (match) sessionStorage.setItem('_tf_preview', match[1]);
+            if (/tf-preview-end/.test(location.hash)) sessionStorage.removeItem('_tf_preview');
+            return sessionStorage.getItem('_tf_preview');
+        } catch (e) {
+            return null;
+        }
+    }
+
+    var panel = null;
+
+    /** Lists the event instead of sending it. */
+    function showPreview(item) {
+        if (!document.body) return;
+        if (!panel) {
+            panel = mount({ right: '12px', bottom: '12px', width: '320px', maxWidth: 'calc(100vw - 24px)' });
+            panel.list = element('div', { boxSizing: 'border-box', maxHeight: '50vh', overflow: 'auto', padding: '12px', background: '#111827', color: '#ffffff', borderRadius: '10px', font: '13px/1.5 system-ui, sans-serif' });
+            panel.list.appendChild(element('strong', {}, 'TrackFlow preview: nothing is sent'));
+            var end = element('button', { float: 'right', font: 'inherit', cursor: 'pointer' }, 'End');
+            end.type = 'button';
+            end.addEventListener('click', safe(function () {
+                sessionStorage.removeItem('_tf_preview');
+                history.replaceState(null, '', location.href.split('#')[0]);
+                location.reload();
+            }));
+            panel.list.appendChild(end);
+            panel.root.appendChild(panel.list);
+        }
+        var rule = config.rules.filter(function (r) { return r.id === item.context.rule_id; })[0];
+        var refused = refusal(item);
+        if (strict() && !refused) restrict(item);
+        var state = consentState();
+        var status = refused ? 'Would not be sent: ' + refused : state === 'send' ? 'Would be sent' : state === 'hold' ? 'Would wait for consent' : 'Would not be sent: consent denied';
+        var row = element('div', { marginTop: '8px', paddingTop: '8px', borderTop: '1px solid #4b5563', overflowWrap: 'anywhere' });
+        row.appendChild(element('div', { fontWeight: '600' }, item.event_name + (rule ? ' (rule: ' + rule.name + ')' : '')));
+        row.appendChild(element('div', {}, status));
+        if (Object.keys(item.custom_data).length) row.appendChild(element('code', {}, JSON.stringify(item.custom_data)));
+        panel.list.appendChild(row);
     }
 
     // ---- public API -------------------------------------------------------
@@ -455,14 +683,17 @@
             } else {
                 release();
             }
+            showChangeButton();
         },
+        /** Opens the consent banner again, if it is turned on in the dashboard. */
+        showConsent: function () { showBanner(true); },
         /** page_view, spa, forms, clicks, product_view, currency, debug. */
         setConfig: function (options) { Object.assign(local, options); },
         push: function (call) { return typeof api[call[0]] === 'function' ? api[call[0]].apply(api, call.slice(1)) : undefined; }
     };
 
     function release() {
-        if (!config || consentState() !== 'send') return;
+        if (!config || (!preview && consentState() !== 'send')) return;
         held.splice(0).forEach(accept);
     }
 
@@ -472,20 +703,29 @@
     early.forEach(function (call) { api.push(call); });
 
     function load(attempt) {
-        fetch(API + '/sites/' + encodeURIComponent(siteId) + '/config', { credentials: 'omit' }).then(function (response) {
+        fetch(API + '/sites/' + encodeURIComponent(siteId) + '/config' + (preview ? '?preview=' + encodeURIComponent(preview) : ''), { credentials: 'omit' }).then(function (response) {
             if (response.status === 404) { log('unknown site ID'); held = []; return null; }
             if (!response.ok) throw new Error('HTTP ' + response.status);
             return response.json();
         }).then(function (settings) {
             if (!settings) return;
             config = settings;
+            if (!settings.preview) preview = null; // Unknown or expired token.
+            if (strict()) {
+                user = {};
+                if (!config.cookies) ['_tf_cid', '_tf_sid', '_tf_attr'].forEach(clearCookie);
+            }
             if (!local.currency) local.currency = settings.currency;
             document.addEventListener('submit', safe(onSubmit), true);
             document.addEventListener('click', safe(onClick), true);
             document.addEventListener('visibilitychange', safe(function () { if (document.visibilityState === 'hidden') flushOnExit(); }));
             window.addEventListener('pagehide', safe(flushOnExit));
             watchNavigation();
-            var start = safe(function () { release(); onPage(); });
+            var start = safe(function () {
+                if (consent.marketing === undefined) showBanner(false); else showChangeButton();
+                release();
+                onPage();
+            });
             if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
         }).catch(function (error) {
             log('settings unavailable', error.message);

@@ -4,7 +4,9 @@ namespace App\Http\Requests;
 
 use App\Models\Website;
 use App\Services\Tracking\IngestionService;
+use App\Services\Tracking\PrivacyPolicy;
 use App\Services\Websites\WebsiteService;
+use App\Support\SensitiveData;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -48,7 +50,7 @@ class WebsiteRequest extends FormRequest
             'retention_settings.pii_days' => ['nullable', 'integer', 'between:1,3650'],
             'retention_settings.logs_days' => ['nullable', 'integer', 'between:1,3650'],
 
-            'tracking_config' => ['nullable', 'array:auto_page_view,spa_tracking,auto_forms,auto_clicks,auto_product_view,cookies,consent_mode,bot_filter,require_verified_domain,default_phone_country_code,meta_pixel_bridge,disabled_events'],
+            'tracking_config' => ['nullable', 'array:auto_page_view,spa_tracking,auto_forms,auto_clicks,auto_product_view,cookies,consent_mode,bot_filter,require_verified_domain,default_phone_country_code,meta_pixel_bridge,disabled_events,healthcare_mode,allowed_events,allowed_paths,allowed_custom_keys,healthcare_click_ids,excluded_urls,blocked_keys,consent_banner,report_in_own_timezone'],
             'tracking_config.auto_page_view' => ['boolean'],
             'tracking_config.spa_tracking' => ['boolean'],
             'tracking_config.auto_forms' => ['boolean'],
@@ -62,12 +64,40 @@ class WebsiteRequest extends FormRequest
             'tracking_config.default_phone_country_code' => ['nullable', 'string', 'regex:/^[1-9]\d{0,3}$/'],
             'tracking_config.disabled_events' => ['array', 'max:100'],
             'tracking_config.disabled_events.*' => ['string', 'regex:'.IngestionService::NAME_PATTERN],
+            'tracking_config.report_in_own_timezone' => ['boolean'],
+
+            'tracking_config.healthcare_mode' => ['boolean'],
+            'tracking_config.healthcare_click_ids' => ['boolean'],
+            'tracking_config.allowed_events' => ['array', 'max:50'],
+            'tracking_config.allowed_events.*' => ['string', 'distinct', 'regex:'.IngestionService::NAME_PATTERN],
+            'tracking_config.allowed_paths' => ['array', 'max:100'],
+            'tracking_config.allowed_paths.*' => ['string', 'distinct', 'max:300', 'starts_with:/', 'not_regex:/[?#]/'],
+            'tracking_config.allowed_custom_keys' => ['array', 'max:50'],
+            'tracking_config.allowed_custom_keys.*' => ['string', 'distinct', 'regex:/^[A-Za-z][A-Za-z0-9_]{0,99}$/', function ($attribute, $value, $fail) {
+                if (SensitiveData::isBlockedKey((string) $value)) {
+                    $fail("\"{$value}\" is a blocked key and is never stored.");
+                }
+            }],
+            'tracking_config.excluded_urls' => ['array', 'max:100'],
+            'tracking_config.excluded_urls.*' => ['array:type,value'],
+            'tracking_config.excluded_urls.*.type' => ['required', Rule::in(PrivacyPolicy::URL_TYPES)],
+            'tracking_config.excluded_urls.*.value' => ['required', 'string', 'max:300'],
+            'tracking_config.blocked_keys' => ['array', 'max:100'],
+            'tracking_config.blocked_keys.*' => ['string', 'distinct', 'max:60', 'regex:/^[A-Za-z][A-Za-z0-9 _\-]*$/'],
+            'tracking_config.consent_banner' => ['array:enabled,language,privacy_url'],
+            'tracking_config.consent_banner.enabled' => ['boolean'],
+            'tracking_config.consent_banner.language' => [Rule::in(['auto', 'bn', 'en'])],
+            'tracking_config.consent_banner.privacy_url' => ['nullable', 'url:http,https', 'max:500'],
         ];
     }
 
     /** @return array<string, string> */
     public function messages(): array
     {
-        return ['tracking_config.default_phone_country_code.regex' => 'Enter digits only, for example 880.'];
+        return [
+            'tracking_config.default_phone_country_code.regex' => 'Enter digits only, for example 880.',
+            'tracking_config.allowed_paths.*.starts_with' => 'Each allowed path must start with "/".',
+            'tracking_config.allowed_paths.*.not_regex' => 'Allowed paths cannot contain "?" or "#".',
+        ];
     }
 }

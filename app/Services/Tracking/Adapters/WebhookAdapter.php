@@ -15,6 +15,11 @@ use InvalidArgumentException;
 /** Sends events to a customer endpoint, signed and with identifiers hashed. */
 class WebhookAdapter extends HttpAdapter
 {
+    public const METHODS = ['POST', 'PUT', 'PATCH'];
+
+    /** Well inside the job's 60-second limit. */
+    public const MAX_TIMEOUT = 30;
+
     private const RESERVED_HEADERS = ['host', 'content-length', 'content-type', 'transfer-encoding', 'connection', 'cookie', 'x-trackflow-signature', 'x-trackflow-timestamp'];
 
     public function __construct(UserDataNormalizer $normalizer, private readonly WebhookUrlGuard $guard)
@@ -67,7 +72,7 @@ class WebhookAdapter extends HttpAdapter
     {
         $click = array_intersect_key($event->userData, array_flip(['client_ip_address', 'client_user_agent', 'fbp', 'fbc', 'ttclid', 'ttp', 'gclid', 'gbraid', 'wbraid', 'sc_click_id', 'sc_cookie1']));
 
-        return [
+        $payload = [
             'type' => 'trackflow.event',
             'test' => $pixel->isTest() || $event->event->is_test,
             'event' => [
@@ -84,11 +89,13 @@ class WebhookAdapter extends HttpAdapter
                 'consent' => $event->event->consent,
             ],
         ];
+
+        return filled($pixel->setting('template')) ? WebhookTemplate::render($pixel->setting('template'), $payload) : $payload;
     }
 
     public function send(MappedEvent $event, TrackingPixel $pixel): DeliveryResult
     {
-        return $this->post($pixel->integration, $pixel->external_id, $this->payload($event, $pixel));
+        return $this->post($pixel->integration, $pixel, $this->payload($event, $pixel));
     }
 
     public function testConnection(Integration $integration, ?TrackingPixel $pixel): ConnectionResult
@@ -96,7 +103,7 @@ class WebhookAdapter extends HttpAdapter
         if (! $pixel) {
             return new ConnectionResult('warning', 'Add an endpoint to this account, then test again.');
         }
-        $result = $this->post($integration, $pixel->external_id, ['type' => 'trackflow.ping', 'test' => true]);
+        $result = $this->post($integration, $pixel, ['type' => 'trackflow.ping', 'test' => true]);
 
         return $result->success
             ? new ConnectionResult('ok', "The endpoint answered HTTP {$result->httpStatus}.")
@@ -126,11 +133,14 @@ class WebhookAdapter extends HttpAdapter
     }
 
     /** @param array<string, mixed> $payload */
-    private function post(Integration $integration, string $url, array $payload): DeliveryResult
+    private function post(Integration $integration, TrackingPixel $pixel, array $payload): DeliveryResult
     {
+        $method = in_array($pixel->setting('method'), self::METHODS, true) ? $pixel->setting('method') : 'POST';
+        $timeout = min(self::MAX_TIMEOUT, max(1, (int) $pixel->setting('timeout', config('tracking.delivery.timeout'))));
+
         try {
             // Checked on every send: DNS may change after the endpoint was saved.
-            $target = $this->guard->inspect($url);
+            $target = $this->guard->inspect($pixel->external_id);
             $headers = self::parseHeaders($integration->credential('custom_headers'));
         } catch (InvalidArgumentException $e) {
             return DeliveryResult::fail('blocked_endpoint', $e->getMessage());
@@ -145,7 +155,7 @@ class WebhookAdapter extends HttpAdapter
 
         return $this->deliver(
             $integration,
-            fn () => $this->http()->withOptions($target['options'])->withHeaders($headers)->withBody($body, 'application/json')->post($target['url']),
+            fn () => $this->http()->withOptions($target['options'])->withHeaders($headers)->timeout($timeout)->withBody($body, 'application/json')->send($method, $target['url']),
             fn (Response $response, array $parsed) => $response->successful()
                 // The reply is not stored: it is arbitrary content from a third party.
                 ? DeliveryResult::ok($response->status(), ['http_status' => $response->status()])

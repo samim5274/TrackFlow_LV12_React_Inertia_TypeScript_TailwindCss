@@ -2,12 +2,16 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
 import { EventDrawer, EventTable } from '@/components/events';
 import { ByLabel, ByPlatform, EventsOverTime, Kpis } from '@/components/report';
-import { Badge, Button, Card, Code, Confirm, CopyButton, EmptyState, Field, Notice, PageHeader, PlatformTag, Toggle } from '@/components/ui';
+import { Badge, Button, Card, Code, Confirm, CopyButton, EmptyState, Field, Lines, Notice, PageHeader, PlatformTag, Toggle } from '@/components/ui';
 import { ago, dateTime } from '@/lib';
 import { timezones } from '@/timezones';
 import type { EventRow, Report } from '@/types';
 
-type Tracking = { auto_page_view: boolean; spa_tracking: boolean; auto_forms: boolean; auto_clicks: boolean; auto_product_view: boolean; cookies: boolean; consent_mode: 'none' | 'opt_in' | 'opt_out'; bot_filter: boolean; require_verified_domain: boolean; default_phone_country_code: string | null; meta_pixel_bridge: boolean; disabled_events: string[] };
+type Tracking = { auto_page_view: boolean; spa_tracking: boolean; auto_forms: boolean; auto_clicks: boolean; auto_product_view: boolean; cookies: boolean; consent_mode: 'none' | 'opt_in' | 'opt_out'; bot_filter: boolean; require_verified_domain: boolean; default_phone_country_code: string | null; meta_pixel_bridge: boolean; disabled_events: string[];
+    report_in_own_timezone: boolean; healthcare_mode: boolean; allowed_events: string[]; allowed_paths: string[]; allowed_custom_keys: string[]; healthcare_click_ids: boolean;
+    excluded_urls: { type: UrlRule; value: string }[]; blocked_keys: string[]; consent_banner: { enabled: boolean; language: 'auto' | 'bn' | 'en'; privacy_url: string | null } };
+type UrlRule = 'exact' | 'prefix' | 'contains' | 'wildcard';
+const URL_RULES: Record<UrlRule, string> = { exact: 'is exactly', prefix: 'starts with', contains: 'contains', wildcard: 'matches pattern (*)' };
 type Domain = { id: number; host: string; include_subdomains: boolean; is_primary: boolean; verification_token: string; verified_at: string | null; verification_method: string | null; last_error: string | null };
 type Website = {
     id: number; public_id: string; secret_last_four: string | null; secret_rotated_at: string | null; name: string; url: string; domain: string; description: string | null;
@@ -20,7 +24,7 @@ type Website = {
 };
 type Props = { website: Website; snippet: string; verificationFile: string; report: Report; recentEvents: EventRow[] };
 
-const TABS = ['Overview', 'Install', 'Domains', 'Tracking', 'Keys', 'Settings'] as const;
+const TABS = ['Overview', 'Install', 'Domains', 'Tracking', 'Privacy', 'Keys', 'Settings'] as const;
 type Tab = (typeof TABS)[number];
 
 export default function Show({ website, snippet, verificationFile, report, recentEvents }: Props) {
@@ -49,6 +53,7 @@ export default function Show({ website, snippet, verificationFile, report, recen
                 {tab === 'Install' && <Install website={website} snippet={snippet} />}
                 {tab === 'Domains' && <Domains website={website} file={verificationFile} />}
                 {tab === 'Tracking' && <Settings website={website} section="tracking" />}
+                {tab === 'Privacy' && <Settings website={website} section="privacy" />}
                 {tab === 'Keys' && <Keys website={website} />}
                 {tab === 'Settings' && <><Settings website={website} section="general" /><Danger website={website} /></>}
             </div>
@@ -137,7 +142,7 @@ function Domains({ website, file }: { website: Website; file: string }) {
 
 const Group = ({ title, description, children }: { title: string; description?: string; children: ReactNode }) => <Card title={title} description={description}>{children}</Card>;
 
-function Settings({ website, section }: { website: Website; section: 'general' | 'tracking' }) {
+function Settings({ website, section }: { website: Website; section: 'general' | 'tracking' | 'privacy' }) {
     const form = useForm({
         name: website.name, url: website.url, description: website.description ?? '', timezone: website.timezone, currency: website.currency,
         attribution_settings: website.attribution_settings, retention_settings: website.retention_settings, tracking_config: website.tracking_config,
@@ -145,6 +150,7 @@ function Settings({ website, section }: { website: Website; section: 'general' |
     const errors = form.errors as Record<string, string | undefined>;
     const t = form.data.tracking_config;
     const set = <K extends keyof Tracking>(key: K, value: Tracking[K]) => form.setData('tracking_config', { ...t, [key]: value });
+    const listError = (key: string) => Object.entries(errors).find(([k]) => k.startsWith(`tracking_config.${key}`))?.[1];
     const days = (key: 'events_days' | 'pii_days' | 'logs_days', label: string, help: string) => (
         <Field label={label} help={help} error={errors[`retention_settings.${key}`]}><input type="number" min={1} max={3650} required className="input" value={form.data.retention_settings[key]} onChange={(e) => form.setData('retention_settings', { ...form.data.retention_settings, [key]: Number(e.target.value) })} /></Field>
     );
@@ -159,12 +165,16 @@ function Settings({ website, section }: { website: Website; section: 'general' |
                         <Field label="Default currency" help="Used when an event has a value but no currency." error={errors.currency}><input className="input" required maxLength={3} value={form.data.currency} onChange={(e) => form.setData('currency', e.target.value.toUpperCase())} /></Field>
                         <Field label="Description" optional error={errors.description} className="sm:col-span-2"><textarea className="input" rows={2} value={form.data.description} onChange={(e) => form.setData('description', e.target.value)} /></Field>
                     </div></Group>
+                    <Group title="Reports"><Toggle label="Use this website's timezone in its reports" help="Off: days follow the installation's reporting timezone. Totals whose events were already deleted keep their old day boundaries." checked={t.report_in_own_timezone} onChange={(v) => set('report_in_own_timezone', v)} /></Group>
                     <Group title="Data retention" description="Applied every night."><div className="grid gap-4 sm:grid-cols-3">
                         {days('events_days', 'Events, days', 'Daily totals are kept.')}{days('pii_days', 'Identities, days', 'Email, phone, IP and click IDs. Replaying needs them.')}{days('logs_days', 'Logs, days', 'Processing history.')}
                     </div></Group>
                 </>
+            ) : section === 'privacy' ? (
+                <Privacy t={t} set={set} errors={errors} listError={listError} />
             ) : (
                 <>
+                    {t.healthcare_mode && <Notice tone="warn">Healthcare privacy mode is on. It overrides consent, cookies, form, click and product tracking, and the Meta Pixel bridge on this tab.</Notice>}
                     <Group title="Automatic tracking" description="Applies within a minute, with no change to the snippet."><div className="divide-y">
                         <Toggle label="Page views" checked={t.auto_page_view} onChange={(v) => set('auto_page_view', v)} />
                         <Toggle label="Single-page app navigation" help="Counts a page view when the URL changes without a reload." checked={t.spa_tracking} onChange={(v) => set('spa_tracking', v)} />
@@ -198,6 +208,47 @@ function Settings({ website, section }: { website: Website; section: 'general' |
             {Object.keys(errors).length > 0 && <Notice tone="bad">Not saved. Check the highlighted fields{Object.keys(errors).some((k) => section === 'general' ? k.startsWith('tracking') || k.startsWith('attribution') : !k.startsWith('tracking') && !k.startsWith('attribution')) ? ', including those on the other settings tab' : ''}.</Notice>}
             <div className="sticky bottom-0 -mx-1 flex justify-end gap-2 bg-plane/90 px-1 py-3"><Button type="submit" variant="primary" busy={form.processing} disabled={!form.isDirty}>Save changes</Button></div>
         </form>
+    );
+}
+
+type SetTracking = <K extends keyof Tracking>(key: K, value: Tracking[K]) => void;
+
+function Privacy({ t, set, errors, listError }: { t: Tracking; set: SetTracking; errors: Record<string, string | undefined>; listError: (key: string) => string | undefined }) {
+    const rules = (next: Tracking['excluded_urls']) => set('excluded_urls', next);
+    const banner = (x: Partial<Tracking['consent_banner']>) => set('consent_banner', { ...t.consent_banner, ...x });
+    return (
+        <>
+            <Group title="Healthcare privacy mode" description="Recommended for hospitals, clinics, pharmacies and labs. Enforced in the browser and on this server.">
+                <Toggle label="Healthcare privacy mode" help="Sends nothing without consent and never stores email, phone, name, date of birth or any other identity. Page addresses are cut to the domain; titles, referrers and URL parameters are dropped." checked={t.healthcare_mode} onChange={(v) => set('healthcare_mode', v)} />
+                {t.healthcare_mode && <div className="mt-3 space-y-4 border-t pt-4">
+                    <Field label="Allowed events" help="One per line. Every other event is refused." error={listError('allowed_events')}><Lines value={t.allowed_events} onChange={(v) => set('allowed_events', v)} /></Field>
+                    <Field label="Paths to keep" optional help="One per line, such as /about or /branches/*. On other pages only the domain is stored. Do not list pages that reveal a condition or a doctor." error={listError('allowed_paths')}><Lines value={t.allowed_paths} onChange={(v) => set('allowed_paths', v)} /></Field>
+                    <Field label="Custom data to keep" optional help="Parameter names, one per line, such as value or currency." error={listError('allowed_custom_keys')}><Lines value={t.allowed_custom_keys} onChange={(v) => set('allowed_custom_keys', v)} /></Field>
+                    <Toggle label="Collect ad click IDs" help="Links a visitor to the ad they clicked. Ask your legal adviser before you turn this on." checked={t.healthcare_click_ids} onChange={(v) => set('healthcare_click_ids', v)} />
+                    <Notice>If a platform refuses health-related events, they stay refused. TrackFlow does not rename or disguise them. Events stored before you turned this on are cleaned again before they are sent.</Notice>
+                </div>}
+            </Group>
+            <Group title="Pages that are never tracked" description="The snippet sends nothing from these pages, and the server refuses them too. Visitors can find these patterns in the browser, so do not put secrets in them.">
+                <div className="space-y-2">
+                    {t.excluded_urls.map((rule, i) => {
+                        const change = (x: Partial<typeof rule>) => rules(t.excluded_urls.map((o, j) => (j === i ? { ...o, ...x } : o)));
+                        return <div key={i}><div className="flex flex-wrap gap-2"><select aria-label="Condition" className="input w-auto" value={rule.type} onChange={(e) => change({ type: e.target.value as UrlRule })}>{Object.entries(URL_RULES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select><input aria-label="URL or path" className="input w-auto min-w-40 flex-1 font-mono" required placeholder={rule.type === 'wildcard' ? '/reports/*/print' : '/patient'} value={rule.value} onChange={(e) => change({ value: e.target.value })} /><Button variant="ghost" onClick={() => rules(t.excluded_urls.filter((_, j) => j !== i))}>Remove</Button></div>{listError(`excluded_urls.${i}.`) && <p className="field-error">{listError(`excluded_urls.${i}.`)}</p>}</div>;
+                    })}
+                    <Button small icon="plus" onClick={() => rules([...t.excluded_urls, { type: 'prefix', value: '' }])}>Add page</Button>
+                </div>
+            </Group>
+            <Group title="Blocked data" description="Passwords, card numbers, national IDs, patient, disease, diagnosis, doctor and prescription fields are always removed.">
+                <Field label="Also remove these fields" optional help="Parameter names, one per line." error={listError('blocked_keys')}><Lines value={t.blocked_keys} onChange={(v) => set('blocked_keys', v)} /></Field>
+            </Group>
+            <Group title="Consent banner" description="Optional. Leave it off if the website already has one.">
+                <Toggle label="Show TrackFlow's banner" help="Asks once, with equal Accept and Reject buttons. Visitors can change their answer with the small button it leaves, or with any element that has data-tf-consent." checked={t.consent_banner.enabled} onChange={(v) => banner({ enabled: v })} />
+                {t.consent_banner.enabled && <div className="mt-3 grid gap-4 border-t pt-4 sm:grid-cols-2">
+                    <Field label="Language" error={errors['tracking_config.consent_banner.language']}><select className="input" value={t.consent_banner.language} onChange={(e) => banner({ language: e.target.value as 'auto' })}><option value="auto">Same as the page</option><option value="bn">বাংলা</option><option value="en">English</option></select></Field>
+                    <Field label="Privacy policy URL" optional error={errors['tracking_config.consent_banner.privacy_url']}><input className="input" type="url" value={t.consent_banner.privacy_url ?? ''} onChange={(e) => banner({ privacy_url: e.target.value || null })} /></Field>
+                    {t.consent_mode !== 'opt_in' && !t.healthcare_mode && <div className="sm:col-span-2"><Notice tone="warn">Events are sent before the visitor answers. Choose Opt-in on the Tracking tab to wait for an answer.</Notice></div>}
+                </div>}
+            </Group>
+        </>
     );
 }
 

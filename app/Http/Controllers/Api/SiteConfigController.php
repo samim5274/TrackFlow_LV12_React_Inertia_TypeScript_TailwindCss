@@ -4,18 +4,22 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Website;
+use App\Services\Websites\RulePreview;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 /** Public settings for tracker.js. Contains nothing about integrations or credentials. */
 class SiteConfigController extends Controller
 {
-    public function __invoke(string $publicId): JsonResponse
+    public function __invoke(Request $request, string $publicId): JsonResponse
     {
         $website = Website::query()->where('public_id', $publicId)->where('is_active', true)->first();
         if (! $website) {
             return response()->json(['message' => 'Unknown website.'], 404);
         }
 
+        // Previews include rules that are still switched off. The SDK sends nothing while one is open.
+        $preview = app(RulePreview::class)->accepts($website, (string) $request->query('preview'));
         $policy = $website->privacy();
         $config = $policy->config;
         $attribution = $website->attribution();
@@ -38,9 +42,10 @@ class SiteConfigController extends Controller
             'attribution' => $attribution,
             ...array_filter(['privacy' => $policy->forSdk(), 'banner' => $this->banner($config['consent_banner'])]),
             'currency' => $website->currency,
-            'rules' => $website->rules()->where('is_enabled', true)->orderBy('priority')->orderBy('id')->limit(100)
-                ->get(['id', 'trigger_type', 'selector', 'url_operator', 'url_value', 'event_name', 'parameters', 'value', 'currency', 'once_per_page']),
-        ])->header('Cache-Control', 'public, max-age=60');
+            ...($preview ? ['preview' => true] : []),
+            'rules' => $website->rules()->when(! $preview, fn ($q) => $q->where('is_enabled', true))->orderBy('priority')->orderBy('id')->limit(100)
+                ->get(['id', ...($preview ? ['name'] : []), 'trigger_type', 'selector', 'url_operator', 'url_value', 'url_conditions', 'event_name', 'parameters', 'value', 'currency', 'once_per_page', 'stop_others']),
+        ])->header('Cache-Control', $preview ? 'no-store' : 'public, max-age=60');
     }
 
     /** @param array<string, mixed> $banner @return array<string, mixed>|null */

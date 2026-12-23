@@ -30,11 +30,18 @@ class EventProcessor
         $event = TrackingEvent::with(['website.mappings.parameters', 'website.pixels.integration'])->findOrFail($eventId);
         $website = $event->website;
         $only = $event->is_test ? ($event->context['test_pixel_id'] ?? null) : null;
+        $rule = isset($event->context['rule_id']) ? $website->rules()->find((int) $event->context['rule_id']) : null;
+        $destinations = $rule?->destinations ?: null;
         $dispatch = [];
         $ignored = [];
 
         foreach ($website->pixels as $pixel) {
             if ($only !== null && $pixel->id !== $only) {
+                continue;
+            }
+            if ($destinations !== null && ! in_array($pixel->id, $destinations, true)) {
+                $ignored[$pixel->name] = 'Not a destination of the tracking rule.';
+
                 continue;
             }
             if (! $pixel->is_active || ! $pixel->integration->is_active) {

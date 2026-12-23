@@ -59,6 +59,13 @@ export function Field({ label, error, help, optional, children, className = '' }
     );
 }
 
+/** One entry per line. Blank lines are dropped when the field loses focus. */
+export function Lines({ value, onChange, rows = 3, ...rest }: { value: string[]; onChange: (value: string[]) => void; rows?: number; id?: string; placeholder?: string }) {
+    const [text, setText] = useState(value.join('\n'));
+    const parse = (input: string) => [...new Set(input.split('\n').map((line) => line.trim()).filter(Boolean))];
+    return <textarea className="input font-mono" rows={rows} spellCheck={false} value={text} onChange={(e) => { setText(e.target.value); onChange(parse(e.target.value)); }} onBlur={() => setText(parse(text).join('\n'))} {...rest} />;
+}
+
 export function Toggle({ label, help, checked, onChange, disabled }: { label: string; help?: string; checked: boolean; onChange: (value: boolean) => void; disabled?: boolean }) {
     const id = useId();
     return (

@@ -1,11 +1,12 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { PlatformSelect } from '@/components/filters';
-import { Badge, Button, Confirm, Dialog, EmptyState, Field, Notice, PageHeader, PlatformTag, Switch } from '@/components/ui';
+import { Badge, Button, Confirm, Dialog, EmptyState, Field, Notice, PageHeader, PlatformTag, Switch, Toggle } from '@/components/ui';
 import { ago } from '@/lib';
 import type { Option, Platform } from '@/types';
 
-type Pixel = { id: number; name: string; external_id: string; platform: string; integration: string; integration_id: number; integration_active: boolean; credentials: { key: string; masked: string }[]; mode: 'production' | 'test'; has_test_code: boolean; is_active: boolean; last_event_at: string | null; websites: Option[] };
+type Pixel = { id: number; name: string; external_id: string; platform: string; integration: string; integration_id: number; integration_active: boolean; credentials: { key: string; masked: string }[]; mode: 'production' | 'test'; has_test_code: boolean; is_active: boolean; last_event_at: string | null; websites: Option[]; settings: Settings };
+type Settings = { send_ip?: boolean; send_user_agent?: boolean; method?: string; timeout?: number | null; template?: string | null };
 type Account = Option & { platform: string };
 
 export default function Pixels({ pixels, integrations, platforms }: { pixels: Pixel[]; integrations: Account[]; platforms: Platform[] }) {
@@ -51,15 +52,22 @@ function Editor({ pixel, integrations, platforms, onDone }: { pixel: Pixel | nul
     const form = useForm({
         integration_id: pixel?.integration_id ?? integrations[0].id, name: pixel?.name ?? '', external_id: pixel?.external_id ?? '', mode: pixel?.mode ?? 'production',
         test_event_code: '', website_ids: pixel?.websites.map((w) => w.id) ?? (websites.length === 1 ? [websites[0].id] : []),
+        settings: { send_ip: true, send_user_agent: true, ...pixel?.settings } as Settings,
     });
     const account = integrations.find((i) => i.id === form.data.integration_id)!;
     const platform = platforms.find((p) => p.key === account.platform)!;
+    const errors = form.errors as Record<string, string | undefined>;
+    const set = (x: Settings) => form.setData('settings', { ...form.data.settings, ...x });
+    const webhook = platform.key === 'webhook';
     const usesCode = !['google_ads', 'webhook'].includes(platform.key);
     return (
         <form className="space-y-4" onSubmit={(e) => {
             e.preventDefault();
             const options = { preserveScroll: true, preserveState: true, onSuccess: onDone };
-            form.transform((d) => (pixel ? { ...d, integration_id: undefined } : d));
+            form.transform((d) => {
+                const { send_ip, send_user_agent, method, timeout, template } = d.settings;
+                return { ...d, integration_id: pixel ? undefined : d.integration_id, settings: { send_ip, send_user_agent, ...(webhook ? { method: method ?? 'POST', timeout: timeout || null, template: template || null } : {}) } };
+            });
             if (pixel) form.put(`/pixels/${pixel.id}`, options);
             else form.post('/pixels', options);
         }}>
@@ -71,6 +79,14 @@ function Editor({ pixel, integrations, platforms, onDone }: { pixel: Pixel | nul
             </fieldset>
             <Field label="Mode" error={form.errors.mode} help={form.data.mode === 'test' ? 'Every event is sent as a test.' : 'Events count as real conversions.'}><select className="input" value={form.data.mode} onChange={(e) => form.setData('mode', e.target.value as 'test')}><option value="production">Production</option><option value="test">Test</option></select></Field>
             {usesCode && <Field label="Test event code" optional={form.data.mode !== 'test'} help={pixel?.has_test_code ? 'A code is saved. Leave blank to keep it. It is only sent with test events.' : platform.pixel_field.test} error={form.errors.test_event_code}><input className="input font-mono" autoComplete="off" value={form.data.test_event_code} onChange={(e) => form.setData('test_event_code', e.target.value)} /></Field>}
+            {webhook && <div className="space-y-4 border-t pt-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label="Method" error={errors['settings.method']}><select className="input" value={form.data.settings.method ?? 'POST'} onChange={(e) => set({ method: e.target.value })}>{['POST', 'PUT', 'PATCH'].map((m) => <option key={m}>{m}</option>)}</select></Field>
+                    <Field label="Timeout, seconds" optional help="1 to 30." error={errors['settings.timeout']}><input className="input" type="number" min={1} max={30} value={form.data.settings.timeout ?? ''} onChange={(e) => set({ timeout: e.target.value === '' ? null : Number(e.target.value) })} /></Field>
+                </div>
+                <Field label="Payload template" optional help='JSON. Insert values with {{event.event_name}}, {{event.custom_data.value}} or {{event.user_data.em}}. Leave blank for the standard payload.' error={errors['settings.template']}><textarea className="input font-mono" rows={5} spellCheck={false} placeholder={'{"name": "{{event.event_name}}", "amount": "{{event.custom_data.value}}"}'} value={form.data.settings.template ?? ''} onChange={(e) => set({ template: e.target.value })} /></Field>
+            </div>}
+            <div className="divide-y border-y"><Toggle label="Send the visitor's IP address" checked={form.data.settings.send_ip ?? true} onChange={(v) => set({ send_ip: v })} /><Toggle label="Send the browser's user agent" help="Some platforms, such as Meta, refuse website events without it. Those events are then skipped, with the reason shown." checked={form.data.settings.send_user_agent ?? true} onChange={(v) => set({ send_user_agent: v })} /></div>
             <div className="flex justify-end gap-2 pt-2"><Button onClick={onDone}>Cancel</Button><Button type="submit" variant="primary" busy={form.processing}>{pixel ? 'Save changes' : 'Add pixel'}</Button></div>
         </form>
     );

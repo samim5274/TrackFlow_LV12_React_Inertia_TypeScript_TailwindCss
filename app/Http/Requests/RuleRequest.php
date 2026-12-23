@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Website;
 use App\Services\Tracking\IngestionService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -16,8 +17,20 @@ class RuleRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'trigger_type' => ['required', Rule::in(['page_view', 'click', 'form_submit', 'visible'])],
             'selector' => ['nullable', 'required_if:trigger_type,click,visible', 'string', 'max:500', 'not_regex:/[<>{}]\s*script|[{}]/i'],
-            'url_operator' => ['required', Rule::in(['any', 'equals', 'contains', 'starts_with', 'ends_with'])],
+            'url_operator' => ['required', Rule::in(['any', 'equals', 'contains', 'not_contains', 'starts_with', 'ends_with'])],
             'url_value' => ['nullable', 'required_unless:url_operator,any', 'string', 'max:500'],
+            // All must match, together with the first condition above.
+            'url_conditions' => ['array', 'max:5'],
+            'url_conditions.*.operator' => ['required', Rule::in(['equals', 'contains', 'not_contains', 'starts_with', 'ends_with'])],
+            'url_conditions.*.value' => ['required', 'string', 'max:500'],
+            // Empty means every pixel of the website.
+            'destinations' => ['array', 'max:50'],
+            'destinations.*' => ['integer', 'distinct', function ($attribute, $value, $fail) {
+                if (! Website::find((int) $this->input('website_id'))?->pixels()->whereKey($value)->exists()) {
+                    $fail('Choose pixels that are assigned to this website.');
+                }
+            }],
+            'stop_others' => ['boolean'],
             'event_name' => ['required', 'string', 'regex:'.IngestionService::NAME_PATTERN],
             'value' => ['nullable', 'required_if:event_name,Purchase', 'numeric', 'min:0', 'max:99999999999'],
             'currency' => ['nullable', 'regex:/^[A-Z]{3}$/'],
