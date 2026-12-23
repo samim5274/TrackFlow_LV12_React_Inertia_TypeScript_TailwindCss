@@ -3,7 +3,8 @@
 #
 #   TRACKFLOW_REPO=git@example.com:you/trackflow.git ./deploy.sh v1.2.0
 #
-# Run as the user that owns /var/www/trackflow. Layout:
+# Run as the user "trackflow", which owns /var/www/trackflow. It may need this sudo rule to reload PHP:
+#   trackflow ALL=(root) NOPASSWD: /usr/bin/systemctl reload php8.4-fpm
 #   releases/<time>/   one folder per version        shared/.env, shared/storage/   kept between versions
 #   current            link to the running version
 # Any error stops the script before the switch, so the running version keeps working.
