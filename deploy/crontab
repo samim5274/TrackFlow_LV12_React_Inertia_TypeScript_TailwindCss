@@ -1,0 +1,2 @@
+# Copy to /etc/cron.d/trackflow (owner root, mode 644). The scheduler starts retries, reports, alerts, retention and backups.
+* * * * * www-data cd /var/www/trackflow/current && php artisan schedule:run >> /dev/null 2>&1

@@ -1,5 +1,7 @@
 <?php
 
+use App\Logging\HidePersonalData;
+use Monolog\Formatter\JsonFormatter;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
@@ -59,6 +61,7 @@ return [
         ],
 
         'single' => [
+            'tap' => [HidePersonalData::class],
             'driver' => 'single',
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
@@ -66,10 +69,23 @@ return [
         ],
 
         'daily' => [
+            'tap' => [HidePersonalData::class],
             'driver' => 'daily',
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
             'days' => env('LOG_DAILY_DAYS', 14),
+            'replace_placeholders' => true,
+        ],
+
+        // One JSON object per line, for log collectors. Recommended in production.
+        'json' => [
+            'driver' => 'daily',
+            'tap' => [HidePersonalData::class],
+            'path' => storage_path('logs/trackflow.log'),
+            'level' => env('LOG_LEVEL', 'info'),
+            'days' => env('LOG_DAILY_DAYS', 14),
+            'formatter' => JsonFormatter::class,
+            'formatter_with' => ['includeStacktraces' => true],
             'replace_placeholders' => true,
         ],
 
@@ -95,6 +111,7 @@ return [
         ],
 
         'stderr' => [
+            'tap' => [HidePersonalData::class],
             'driver' => 'monolog',
             'level' => env('LOG_LEVEL', 'debug'),
             'handler' => StreamHandler::class,

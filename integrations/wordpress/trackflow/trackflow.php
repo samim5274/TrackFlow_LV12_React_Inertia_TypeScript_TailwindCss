@@ -1,4 +1,7 @@
 <?php
+
+use Automattic\WooCommerce\Utilities\FeaturesUtil;
+
 /**
  * Plugin Name: TrackFlow
  * Description: Adds the TrackFlow snippet and sends WooCommerce purchases from the server.
@@ -9,7 +12,6 @@
  * Text Domain: trackflow
  * WC requires at least: 8.2
  */
-
 defined('ABSPATH') || exit;
 
 final class TrackFlow_Plugin
@@ -35,9 +37,9 @@ final class TrackFlow_Plugin
         add_action('admin_post_trackflow_check', [self::class, 'check']);
 
         add_action('before_woocommerce_init', function () {
-            if (class_exists(\Automattic\WooCommerce\Utilities\FeaturesUtil::class)) {
-                \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility('custom_order_tables', __FILE__, true);
-                \Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility('cart_checkout_blocks', __FILE__, true);
+            if (class_exists(FeaturesUtil::class)) {
+                FeaturesUtil::declare_compatibility('custom_order_tables', __FILE__, true);
+                FeaturesUtil::declare_compatibility('cart_checkout_blocks', __FILE__, true);
             }
         });
         // The classic checkout and the block checkout.

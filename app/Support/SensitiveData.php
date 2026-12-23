@@ -51,6 +51,16 @@ final class SensitiveData
         return (bool) (preg_match(self::EMAIL, $text) || preg_match(self::PHONE, self::latinDigits($text)));
     }
 
+    /** Free text such as a log line: e-mail addresses, phone numbers and bearer tokens are replaced. */
+    public static function redactText(string $text): string
+    {
+        return (string) (preg_replace(
+            [self::EMAIL, self::PHONE, '/\b(Bearer\s+|access_token["\'=:\s\\\\]+)[A-Za-z0-9._\-|~+\/]{8,}/i'],
+            ['[email]', '[phone]', '$1[token]'],
+            $text,
+        ) ?? '[unreadable log line removed]');
+    }
+
     public static function latinDigits(string $text): string
     {
         return strtr($text, ['০' => '0', '১' => '1', '২' => '2', '৩' => '3', '৪' => '4', '৫' => '5', '৬' => '6', '৭' => '7', '৮' => '8', '৯' => '9']);

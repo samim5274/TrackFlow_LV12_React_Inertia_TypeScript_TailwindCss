@@ -8,7 +8,8 @@
         "dev": "vite",
         "typecheck": "tsc --noEmit",
         "test:sdk": "npm run build:sdk && node --test tests/sdk/tracker.test.mjs",
-        "test:e2e": "node tests/e2e/run.mjs"
+        "test:e2e": "node tests/e2e/run.mjs",
+        "test:load": "node tests/load/run.mjs"
     },
     "devDependencies": {
         "@tailwindcss/vite": "^4.3.5",
