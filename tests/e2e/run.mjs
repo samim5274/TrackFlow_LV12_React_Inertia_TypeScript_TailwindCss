@@ -196,7 +196,10 @@ try {
             for (const path of PAGES) {
                 await page.goto('about:blank', 0);
                 page.errors.length = 0;
-                await page.goto(APP + path, 300);
+                await page.goto(APP + path, 0);
+                // A busy computer may need longer. A page that never appears still fails below.
+                for (let i = 0; i < 100 && !(await page.eval(`!!document.querySelector('h1')?.textContent && document.body.innerText.length >= 100`)); i++) await sleep(100);
+                await sleep(300);
                 const seen = await page.eval(`({ lang: document.documentElement.lang, theme: document.documentElement.dataset.theme, title: document.querySelector('h1')?.textContent, wide: document.documentElement.scrollWidth - innerWidth, text: document.body.innerText.length })`);
                 const where = `${language} ${theme} ${device} ${path}`;
                 if (seen.lang !== language || seen.theme !== theme || !seen.title || seen.text < 100) problems.push(`${where}: not shown properly ${JSON.stringify(seen)}`);
