@@ -229,7 +229,11 @@ try {
     assert.deepEqual(calls.filter((c) => c.platform === 'other'), []);
     console.log('All end-to-end checks passed.');
 } catch (error) {
-    console.error(`FAILED: ${error.stack}\n--- last output ---\n${output.slice(-3000)}`);
+    // Request lines would push the errors out of view.
+    const log = output.split('\n').filter((line) => !/ ~ [\d.]+m?s$/.test(line)).join('\n');
+    let crashed;
+    try { crashed = query('select failed_at, payload, exception from failed_jobs').map((j) => `${j.failed_at} ${JSON.parse(j.payload).displayName}\n${j.exception}`).join('\n\n'); } catch (e) { crashed = `not readable: ${e.message}`; }
+    console.error(`FAILED: ${error.stack}\n--- failed jobs ---\n${crashed || 'none'}\n--- application output ---\n${log.slice(-20000)}`);
     process.exitCode = 1;
 } finally {
     await browser?.close();

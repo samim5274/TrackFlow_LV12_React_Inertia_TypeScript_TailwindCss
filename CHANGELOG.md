@@ -21,6 +21,7 @@ Existing snippets, API routes, response fields, SDK methods and `data-tf-*` attr
 - Event times in milliseconds are refused with a clear message.
 - Consent and exclusions are checked again on every retry and replay.
 - Each rate-limited route has its own counter.
+- SQLite transactions take the write lock at the start, so simultaneous writes no longer fail queue jobs or logins with "database is locked". MySQL is not affected.
 
 ### Security
 - Script nonces in the Content Security Policy; HSTS on HTTPS.

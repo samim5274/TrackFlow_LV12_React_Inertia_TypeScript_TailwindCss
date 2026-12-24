@@ -41,7 +41,9 @@ return [
             'busy_timeout' => null,
             'journal_mode' => null,
             'synchronous' => null,
-            'transaction_mode' => 'DEFERRED',
+            // Take the write lock at the start. With DEFERRED, a transaction that reads first fails at once with
+            // "database is locked" when another process writes in between, and the queue then fails the job for good.
+            'transaction_mode' => 'IMMEDIATE',
         ],
 
         'mysql' => [
