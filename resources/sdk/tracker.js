@@ -338,6 +338,7 @@
         if (setting('product_view')) productView();
         runRules('page_view', null);
         observeVisible();
+        refreshBanner();
     }
 
     function watchNavigation() {
@@ -518,11 +519,13 @@
     var TEXT = {
         en: {
             title: 'Privacy choices', accept: 'Accept', reject: 'Reject', policy: 'Privacy policy', change: 'Privacy choices',
-            body: 'With your permission we measure how this website and its ads perform. If you reject, the website works just the same.'
+            body: 'With your permission we measure how this website and its ads perform. If you reject, the website works just the same.',
+            close: 'Close', granted: 'Your current choice: accepted.', denied: 'Your current choice: rejected.'
         },
         bn: {
             title: 'গোপনীয়তার পছন্দ', accept: 'সম্মতি দিন', reject: 'প্রত্যাখ্যান করুন', policy: 'গোপনীয়তা নীতি', change: 'গোপনীয়তার পছন্দ',
-            body: 'আপনার অনুমতি পেলে আমরা এই ওয়েবসাইট ও এর বিজ্ঞাপনের ফলাফল মাপি। প্রত্যাখ্যান করলেও ওয়েবসাইট একইভাবে চলবে।'
+            body: 'আপনার অনুমতি পেলে আমরা এই ওয়েবসাইট ও এর বিজ্ঞাপনের ফলাফল মাপি। প্রত্যাখ্যান করলেও ওয়েবসাইট একইভাবে চলবে।',
+            close: 'বন্ধ করুন', granted: 'আপনার বর্তমান পছন্দ: সম্মতি দেওয়া আছে।', denied: 'আপনার বর্তমান পছন্দ: প্রত্যাখ্যান করা আছে।'
         }
     };
 
@@ -532,6 +535,117 @@
         Object.keys(style || {}).forEach(function (key) { node.style[key] = style[key]; });
         if (text) node.textContent = text;
         return node;
+    }
+
+    // The page's own font is used, so the banner looks at home on any website.
+    // Every other inherited property is set here, so the page cannot distort it.
+    var CSS = [
+        '.tf-box,.tf-change{box-sizing:border-box;pointer-events:auto;font-family:inherit;font-style:normal;font-weight:400;letter-spacing:normal;word-spacing:normal;text-transform:none;text-indent:0;text-shadow:none;white-space:normal;text-align:start;color:#1f2937;background:#fff;border:1px solid #e2e5ea;-webkit-font-smoothing:antialiased}',
+        '.tf-box{position:relative;max-width:420px;max-height:calc(100vh - 32px);overflow:auto;padding:20px;border-radius:14px;box-shadow:0 12px 40px rgba(15,23,42,.18);font-size:14px;line-height:1.6;outline:none;animation:tf-in .28s ease-out}',
+        '.tf-head{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:16px;line-height:1.4;font-weight:600;color:#111827}',
+        '.tf-head svg{flex:none;width:20px;height:20px}',
+        '.tf-box.tf-closable .tf-head{padding-inline-end:36px}',
+        '.tf-text{margin:0;color:#4b5563}',
+        '.tf-text a{color:#111827;font-weight:500;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}',
+        '.tf-status{margin:10px 0 0;font-size:13px;color:#4b5563}',
+        '.tf-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}',
+        '.tf-box button,.tf-change{margin:0;font-family:inherit;letter-spacing:normal;text-transform:none;cursor:pointer;-webkit-tap-highlight-color:transparent}',
+        '.tf-choice{flex:1 1 120px;min-height:44px;padding:10px 16px;font-size:14px;line-height:1.4;font-weight:600;color:var(--tf-on,#fff);background:var(--tf-accent,#1f2937);border:1px solid rgba(15,23,42,.15);border-radius:10px;transition:filter .15s}',
+        '.tf-choice:hover{filter:brightness(1.18)}',
+        '.tf-close{position:absolute;top:12px;inset-inline-end:12px;display:flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;color:#4b5563;background:none;border:0;border-radius:8px}',
+        '.tf-close:hover{color:#111827;background:#f3f4f6}',
+        '.tf-close svg{width:18px;height:18px}',
+        '.tf-change{display:flex;align-items:center;justify-content:center;min-width:40px;height:40px;padding:0 10px;font-size:13px;line-height:1;font-weight:500;border-radius:20px;box-shadow:0 3px 12px rgba(15,23,42,.14)}',
+        '.tf-change svg{flex:none;width:18px;height:18px;color:#4b5563}',
+        '.tf-label{max-width:0;overflow:hidden;white-space:nowrap;line-height:1.6;opacity:0;transition:max-width .25s ease,opacity .2s ease,margin .25s ease}',
+        '.tf-change:focus-visible .tf-label{max-width:220px;margin-inline-start:8px;opacity:1}',
+        '@media (hover:hover){.tf-change:hover .tf-label{max-width:220px;margin-inline-start:8px;opacity:1}}',
+        '.tf-box button:focus-visible,.tf-text a:focus-visible,.tf-change:focus-visible{outline:2px solid #2563eb;outline-offset:2px}',
+        '@keyframes tf-in{from{opacity:0;transform:translateY(12px)}}',
+        '@media (max-width:480px){.tf-box{max-width:none;padding:18px}}',
+        '@media (prefers-reduced-motion:reduce){.tf-box{animation:none}.tf-label,.tf-choice{transition:none}}',
+        '@media print{.tf-box,.tf-change{display:none}}'
+    ].join('');
+
+    var ICONS = {
+        shield: 'M12 3l7 3v5.5c0 4.4-2.9 7.9-7 9.5-4.1-1.6-7-5.1-7-9.5V6l7-3zM9 12l2.2 2.2L15.2 10',
+        close: 'M6 6l12 12M18 6L6 18'
+    };
+
+    function icon(name) {
+        var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        var attributes = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' };
+        Object.keys(attributes).forEach(function (key) { svg.setAttribute(key, attributes[key]); });
+        path.setAttribute('d', ICONS[name]);
+        svg.appendChild(path);
+        return svg;
+    }
+
+    /** Constructed sheets work under a strict Content-Security-Policy; <style> is for older browsers. */
+    function addStyles(root) {
+        try {
+            var sheet = new CSSStyleSheet();
+            sheet.replaceSync(CSS);
+            root.adoptedStyleSheets = [sheet];
+        } catch (e) {
+            root.appendChild(element('style', {}, CSS));
+        }
+    }
+
+    /** Optional brand colour for the buttons: <script data-accent="#801b31">. */
+    function applyAccent(node) {
+        var accent = script.getAttribute('data-accent') || '';
+        if (!/^#[\da-f]{6}$/i.test(accent)) return;
+        var light = [1, 3, 5].map(function (at) {
+            var c = parseInt(accent.substr(at, 2), 16) / 255;
+            return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+        });
+        var luminance = 0.2126 * light[0] + 0.7152 * light[1] + 0.0722 * light[2];
+        node.style.setProperty('--tf-accent', accent);
+        node.style.setProperty('--tf-on', luminance > 0.18 ? '#111827' : '#ffffff'); // Whichever is easier to read.
+    }
+
+    /** Keeps the banner above the page's own bottom bar, and the small button above any fixed widget. */
+    function place() {
+        if (!banner) return;
+        var height = window.innerHeight;
+        var width = document.documentElement.clientWidth;
+        var own = banner.root.lastChild.getBoundingClientRect().width;
+        var lift = 0;
+        [24, 16 + own / 2, 8 + own].forEach(function (x) {
+            [height - 3, height - 28, height - 52].forEach(function (y) {
+                (document.elementsFromPoint ? document.elementsFromPoint(x, y) : []).forEach(function (node) {
+                    for (; node && node !== document.body && node !== banner.host; node = node.parentElement) {
+                        var style = getComputedStyle(node);
+                        if (style.position !== 'fixed' && !(style.position === 'sticky' && style.bottom !== 'auto')) continue;
+                        var box = node.getBoundingClientRect();
+                        var bar = box.width >= width / 2 && box.bottom >= height - 2;
+                        // Taller things are menus and overlays, not bars.
+                        if (box.height < height * 0.4 && (bar || (!banner.dialog && box.width < width / 2))) lift = Math.max(lift, height - box.top);
+                        return;
+                    }
+                });
+            });
+        });
+        banner.host.style.bottom = lift ? Math.ceil(lift) + 12 + 'px' : '16px';
+        if (!lift) banner.host.style.bottom = 'max(16px, env(safe-area-inset-bottom))';
+    }
+
+    /** Apps draw their bars, footers and language late, and change them while navigating. */
+    function refreshBanner() {
+        [0, 600, 2500].forEach(function (delay) {
+            setTimeout(safe(function () {
+                if (!config || !config.banner) return;
+                var stale = banner && banner.host.lang !== language();
+                if (banner && banner.dialog) {
+                    if (stale) showBanner(banner.reopened);
+                } else if (consent.marketing !== undefined && (stale || !banner === !document.querySelector('[data-tf-consent]'))) {
+                    showChangeButton();
+                }
+                place();
+            }), delay);
+        });
     }
 
     /** A shadow root keeps the page's styles out and ours in. */
@@ -559,31 +673,55 @@
         unmountBanner();
         var text = TEXT[language()];
         var before = document.activeElement;
-        banner = mount({ left: '0', right: '0', bottom: '0' });
+        banner = mount({ left: '16px', right: '16px', bottom: '16px', pointerEvents: 'none' });
+        banner.dialog = true;
+        banner.reopened = !!reopened;
         banner.host.lang = language();
-        var box = element('section', {
-            boxSizing: 'border-box', maxWidth: '720px', margin: '0 auto', padding: '16px 20px', background: '#ffffff', color: '#1f2937',
-            border: '1px solid #6b7280', borderBottom: '0', borderRadius: '12px 12px 0 0', font: '16px/1.5 system-ui, sans-serif', textAlign: 'left'
-        });
+        addStyles(banner.root);
+
+        var close = function () {
+            showChangeButton();
+            if (before && before.isConnected && before !== document.body) before.focus();
+        };
+        // Closing without an answer is only offered when an answer is already stored.
+        var closable = reopened && consent.marketing !== undefined;
+        var box = element('section');
+        box.className = 'tf-box' + (closable ? ' tf-closable' : '');
+        applyAccent(box);
         box.setAttribute('role', 'dialog');
         box.setAttribute('aria-label', text.title);
         box.setAttribute('aria-describedby', 'tf-text');
         box.tabIndex = -1;
-        box.style.outline = 'none';
-        var body = element('p', { margin: '0 0 12px' }, text.body);
+
+        var head = element('div');
+        head.className = 'tf-head';
+        head.appendChild(icon('shield'));
+        head.appendChild(element('span', {}, text.title));
+        box.appendChild(head);
+
+        var body = element('p', {}, text.body);
+        body.className = 'tf-text';
         body.id = 'tf-text';
         if (/^https?:\/\//i.test(config.banner.privacy_url || '')) {
-            var link = element('a', { color: '#1d4ed8', marginInlineStart: '6px' }, text.policy);
+            var link = element('a', {}, text.policy);
             link.href = config.banner.privacy_url;
+            body.appendChild(document.createTextNode(' '));
             body.appendChild(link);
         }
-        var row = element('div', { display: 'flex', flexWrap: 'wrap', gap: '12px' });
+        box.appendChild(body);
+
+        if (closable) {
+            var status = element('p', {}, consent.marketing ? text.granted : text.denied);
+            status.className = 'tf-status';
+            box.appendChild(status);
+        }
+
+        var row = element('div');
+        row.className = 'tf-row';
         // Same size, colour and weight: neither answer is favoured.
         [['reject', 'denied'], ['accept', 'granted']].forEach(function (choice) {
-            var button = element('button', {
-                flex: '1 1 140px', minHeight: '44px', padding: '10px 16px', font: 'inherit', fontWeight: '600', cursor: 'pointer',
-                background: '#1f2937', color: '#ffffff', border: '1px solid #1f2937', borderRadius: '8px'
-            }, text[choice[0]]);
+            var button = element('button', {}, text[choice[0]]);
+            button.className = 'tf-choice';
             button.type = 'button';
             button.setAttribute('data-choice', choice[1]);
             button.addEventListener('click', safe(function () {
@@ -592,9 +730,20 @@
             }));
             row.appendChild(button);
         });
-        box.appendChild(body);
         box.appendChild(row);
+
+        if (closable) {
+            var x = element('button');
+            x.className = 'tf-close';
+            x.type = 'button';
+            x.setAttribute('aria-label', text.close);
+            x.appendChild(icon('close'));
+            x.addEventListener('click', safe(close));
+            box.appendChild(x);
+            box.addEventListener('keydown', safe(function (event) { if (event.key === 'Escape') close(); }));
+        }
         banner.root.appendChild(box);
+        place();
         // The page keeps focus on arrival; a visitor who asked for the dialog is taken to it.
         if (reopened) box.focus();
     }
@@ -604,15 +753,21 @@
         if (!config || !config.banner || !document.body) return;
         unmountBanner();
         if (document.querySelector('[data-tf-consent]')) return;
-        banner = mount({ left: '12px', bottom: '12px' });
+        banner = mount({ left: '16px', bottom: '16px' });
         banner.host.lang = language();
-        var button = element('button', {
-            padding: '8px 12px', minHeight: '36px', font: '13px/1.4 system-ui, sans-serif', cursor: 'pointer',
-            background: '#ffffff', color: '#1f2937', border: '1px solid #6b7280', borderRadius: '8px'
-        }, TEXT[language()].change);
+        addStyles(banner.root);
+        var label = TEXT[language()].change;
+        var button = element('button');
+        button.className = 'tf-change';
         button.type = 'button';
+        button.setAttribute('aria-label', label);
+        button.appendChild(icon('shield'));
+        var caption = element('span', {}, label); // Slides open on hover and keyboard focus.
+        caption.className = 'tf-label';
+        button.appendChild(caption);
         button.addEventListener('click', safe(function () { showBanner(true); }));
         banner.root.appendChild(button);
+        place();
     }
 
     /** The dashboard's "Preview on site" link puts a short-lived token in the URL fragment. */
@@ -720,6 +875,7 @@
             document.addEventListener('click', safe(onClick), true);
             document.addEventListener('visibilitychange', safe(function () { if (document.visibilityState === 'hidden') flushOnExit(); }));
             window.addEventListener('pagehide', safe(flushOnExit));
+            window.addEventListener('resize', safe(place));
             watchNavigation();
             var start = safe(function () {
                 if (consent.marketing === undefined) showBanner(false); else showChangeButton();
