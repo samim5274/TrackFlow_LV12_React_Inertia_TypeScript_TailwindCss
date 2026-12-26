@@ -85,3 +85,53 @@ php artisan queue:restart
 
 # 10. Disable maintenance mode
 php artisan up
+
+
+
+
+
+
+
+
+
+
+
+
+
+database user create
+
+
+1.
+mysql root access without root pass: sudo mysql --defaults-file=/etc/mysql/debian.cnf
+
+2.
+SELECT CURRENT_USER();
+SHOW GRANTS FOR CURRENT_USER();
+
+3.
+CREATE DATABASE IF NOT EXISTS trackflow_db
+CHARACTER SET utf8mb4
+COLLATE utf8mb4_unicode_ci;
+
+CREATE USER IF NOT EXISTS 'trackflow_user'@'localhost'
+IDENTIFIED BY 'Sh@mim4746';
+
+GRANT ALL PRIVILEGES ON trackflow_db.*
+TO 'trackflow_user'@'localhost';
+
+SHOW GRANTS FOR 'trackflow_user'@'localhost';
+
+EXIT;
+
+
+
+queue restart: sudo systemctl restart trackflow-queue
+
+
+
+
+
+cd /var/www/trackflow
+sudo -u www-data php8.4 artisan migrate --force
+sudo -u www-data php8.4 artisan trackflow:access allowlist --ip=27.147.136.49
+sudo -u www-data php8.4 artisan optimize
