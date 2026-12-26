@@ -135,3 +135,7 @@ cd /var/www/trackflow
 sudo -u www-data php8.4 artisan migrate --force
 sudo -u www-data php8.4 artisan trackflow:access allowlist --ip=27.147.136.49
 sudo -u www-data php8.4 artisan optimize
+
+
+
+updated
